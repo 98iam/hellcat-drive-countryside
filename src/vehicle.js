@@ -3112,13 +3112,13 @@
     for (let r = Math.ceil(base / 1000) * 1000; r <= maxRpm + 1000; r += 1000) if (r > base) c.push([r, kW * 1000 / (r * Math.PI / 30) / LBFT]);
     return c;
   };
-  // Couch Car: half a leather sofa on a tube chassis, four 13 in wheels tucked under it, a 1.6 L turbo triple
+  // Couch Car: half a leather sofa on a tube chassis, four 13 in wheels tucked under it, a 1.6 L turbo four
   // built like a drag engine (~850 hp on 40 psi and E85) in the open where the sofa's right half was cut away, a big single turbo over its headers, a
   // sequential 5-speed with a quickshifter and a locked diff. ~190 mph (the game's figure) is where 850 hp runs out
   // against a sofa's drag - which at that speed is over its own weight: the game's 300 kg couch could never push it
   // (its rear tyres just spin at ~150); with the engine, frame and driver it's 520 kg. On a 1.3 m wheelbase it is as
   // twitchy as it sounds
-  CARS.couch = { name: 'Couch Car', short: 'Couch Car', car: '1.6 TURBO TRIPLE', hp: 850, tq: 600, cc: true, kbLat: 9, spec: {
+  CARS.couch = { name: 'Couch Car', short: 'Couch Car', car: '1.6 TURBO FOUR', hp: 850, tq: 600, cc: true, kbLat: 9, spec: {
     name: 'Couch Car',
     mass: 520, Ipitch: 75, Iyaw: 160, Iroll: 135, cgHeight: 0.38, wheelbase: 1.3, frontWeight: 0.5,
     trackF: 1.6, trackR: 1.6, wheelRadius: 0.254, wheelInertiaF: 0.3, wheelInertiaR: 0.4,
