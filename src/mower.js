@@ -121,7 +121,7 @@
     if (BP) {
       // two stamped channels, nose to tail, and the front axle beam on its centre pivot; a closed-loop rear bumper
       for (const sx of [-1, 1]) add(chassis, new THREE.BoxGeometry(0.035, 0.1, zTail - zNose - 0.1), M.frame, sx * 0.2, 0.24, (zNose + zTail) / 2 + 0.03);
-      add(chassis, new THREE.BoxGeometry(trackF - 0.2, 0.06, 0.07), M.frame, 0, RF, zF);
+      add(chassis, new THREE.BoxGeometry(trackF - WF - 0.16, 0.06, 0.07), M.frame, 0, RF, zF);
       add(chassis, cylX(0.025, 0.025, 0.1, 12), M.cast, 0, RF + 0.04, zF);
       for (const y of [0.2, 0.34]) T(V3(-0.3, y, zTail + 0.04), V3(0.3, y, zTail + 0.04), 0.017, M.black);
       for (const sx of [-1, 1]) { T(V3(sx * 0.3, 0.2, zTail + 0.04), V3(sx * 0.3, 0.34, zTail + 0.04), 0.017, M.black); T(V3(sx * 0.3, 0.27, zTail + 0.04), V3(sx * 0.2, 0.24, zTail - 0.1), 0.015, M.black); }
@@ -138,7 +138,7 @@
         T(V3(sx * hw, y0 + 0.1, zF + 0.3), V3(nx - sx * 0.05, y0 + 0.12, zF + 0.34), 0.012); T(V3(nx - sx * 0.05, y0 + 0.12, zF + 0.34), V3(nx - sx * 0.05, y0 + 0.12, zR - 0.32), 0.012);
       }
       for (const z of [zNose + 0.05, zF + 0.1, 0, zR + 0.05, zTail - 0.05]) { const w = z === zNose + 0.05 || z === zTail - 0.05 ? hw * 0.8 : hw; T(V3(-w, z === zNose + 0.05 || z === zTail - 0.05 ? y0 + 0.08 : y0, z), V3(w, z === zNose + 0.05 || z === zTail - 0.05 ? y0 + 0.08 : y0, z), 0.016); }
-      add(chassis, new THREE.BoxGeometry(trackF - 0.16, 0.05, 0.05), M.frame, 0, RF, zF);
+      add(chassis, new THREE.BoxGeometry(trackF - WF - 0.16, 0.05, 0.05), M.frame, 0, RF, zF);
       // front bumper (as wide as the hood) and the closed-loop rear bumper
       const bw = FX ? 0.28 : 0.34;
       T(V3(-bw, y0 + 0.12, zNose - 0.06), V3(bw, y0 + 0.12, zNose - 0.06), 0.017);
@@ -147,6 +147,10 @@
       for (const y of [y0 + 0.06, y0 + 0.2]) T(V3(-rb, y, zTail + 0.06), V3(rb, y, zTail + 0.06), 0.017);
       for (const sx of [-1, 1]) { T(V3(sx * rb, y0 + 0.06, zTail + 0.06), V3(sx * rb, y0 + 0.2, zTail + 0.06), 0.017); T(V3(sx * rb, y0 + 0.13, zTail + 0.06), V3(sx * hw * 0.8, y0 + 0.08, zTail - 0.05), 0.015); }
     }
+    // the front axle beam's ends: the kingpins, the chassis's (the spindles swing about them - afterWheels). On the steering
+    // wheel group they orbited the wheel's centre, several cm fore and aft off the beam's end, which hung in mid-air (and
+    // the record mower's beam ran on into its wide wheels' rims)
+    for (const sx of [-1, 1]) add(chassis, new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), M.frame, sx * (trackF / 2 - WF / 2 - 0.08), RF + 0.01, zF);
     // the cutting deck (blades out): a rounded housing hung under the middle, 2.5 in off the ground
     {
       const dw = BP ? 1.06 : FX ? 0.86 : 1.0, dl = BP ? 0.56 : FX ? 0.46 : 0.6, dz = BP ? -0.12 : FX ? -0.1 : -0.05;
@@ -333,7 +337,7 @@
         const N = Math.round(2 * Math.PI * c / 0.07);
         for (let k = 0; k < N; k++) {
           for (const side of [-1, 1]) {
-            const b = new THREE.BoxGeometry(h * 0.95, 0.02, 0.028); b.rotateY(-side * dir * 0.5); b.translate(side * h * 0.45, c + 0.008, 0);
+            const b = new THREE.BoxGeometry(h * 0.95, 0.04, 0.028); b.rotateY(-side * dir * 0.5); b.translate(side * h * 0.45, R - 0.02, 0);
             b.rotateX(k * 2 * Math.PI / N + (side > 0 ? Math.PI / N : 0)); list.push(b);
           }
         }
@@ -348,7 +352,11 @@
     }
     const stockKind = BP ? 'turf' : FX ? 'dirt' : 'slick';
     function rim(g, R, W, rimR) {
-      const barrel = new THREE.CylinderGeometry(rimR, rimR, W * 0.92, 28, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.rim, 0, 0, 0);
+      // (the barrel both sides, and a hub through it from the inboard bead to the face: single-sided, seen from inboard the
+      // wheel was see-through, and the rear axle stopped at the tyre's inner sidewall, short of anything)
+      const barrel = new THREE.CylinderGeometry(rimR, rimR, W * 0.92, 28, 1, true); barrel.rotateZ(Math.PI / 2);
+      add(g, barrel, M.rimD || (M.rimD = Object.assign(M.rim.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
+      add(g, cylX(0.032, 0.032, W * 0.74, 14), M.alu, -W * 0.09, 0, 0);
       const face = cylX(rimR, rimR, 0.01, 28); add(g, face, M.rim, W * 0.28, 0, 0);
       if (REC) for (let k = 0; k < 6; k++) { const s = add(g, new THREE.BoxGeometry(0.012, rimR * 1.6, 0.03), M.rim, W * 0.3, 0, 0); s.rotation.x = k * Math.PI / 3; }
       add(g, cylX(0.028, 0.034, 0.05, 14), BP ? M.rim : M.alu, W * 0.3 + 0.02, 0, 0);
@@ -357,7 +365,10 @@
     const geo = {};
     for (const front of [true, false]) {
       const R = front ? RF : RR, W = front ? WF : WR, rimR = BP ? (front ? 0.078 : 0.103) : FX ? (front ? 0.066 : 0.078) : 0.13;
-      geo[front] = { R, W, rimR, carc: carcass(R, W, rimR), trR: tread(R, W, stockKind, 1), trL: tread(R, W, stockKind, -1), barR: tread(R + 0.008, W, 'bar', 1), barL: tread(R + 0.008, W, 'bar', -1) };
+      // (the bar lugs: on their own carcass 2 cm down, the bars' tops on R - the physics' radius - and their feet sunk in the
+      // rubber. Built for a tyre 8 mm bigger over the stock carcass, they floated 6 mm off it and stood 2 cm proud of R, the
+      // wheels sinking into the ground)
+      geo[front] = { R, W, rimR, carc: carcass(R, W, rimR), trR: tread(R, W, stockKind, 1), trL: tread(R, W, stockKind, -1), carcBar: carcass(R - 0.014, W, rimR), barR: tread(R, W, 'bar', 1), barL: tread(R, W, 'bar', -1) };
     }
     const wheels = [];
     for (let i = 0; i < 4; i++) {
@@ -367,23 +378,32 @@
       rootG.add(corner);
       const flip = new THREE.Group(); if (left) flip.rotation.y = Math.PI; corner.add(flip);
       const spin = new THREE.Group(); flip.add(spin);
-      add(spin, G.carc, M.rubber, 0, 0, 0);
-      const stock = G.trR ? [add(spin, left ? G.trL : G.trR, M.rubber, 0, 0, 0)] : [];
-      const pkg = [add(spin, left ? G.barL : G.barR, M.rubber, 0, 0, 0)]; pkg[0].visible = false;
+      const stock = [add(spin, G.carc, M.rubber, 0, 0, 0)]; if (G.trR) stock.push(add(spin, left ? G.trL : G.trR, M.rubber, 0, 0, 0));
+      const pkg = [add(spin, G.carcBar, M.rubber, 0, 0, 0), add(spin, left ? G.barL : G.barR, M.rubber, 0, 0, 0)]; for (const m of pkg) m.visible = false;
       rim(spin, G.R, G.W, G.rimR);
       if (frontW) {
-        // spindle and kingpin (steer with the wheel, don't spin); discs on the FX and the record mower
-        add(flip, cylX(0.014, 0.014, 0.1, 8), M.chrome, -G.W / 2 - 0.04, 0, 0);
-        add(flip, new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), M.frame, -G.W / 2 - 0.08, 0.01, 0);
+        // discs on the FX and the record mower (steer with the wheel, don't spin); the spindle from the chassis's kingpin is
+        // placed every frame
         if (!BP) { add(flip, cylX(G.rimR * 0.8, G.rimR * 0.8, 0.005, 24), M.cast, -G.W / 2 + 0.02, 0, 0); add(flip, rbox(0.03, 0.05, 0.06, 0.008), M.red, -G.W / 2 + 0.02, G.rimR * 0.7, 0); }
       }
       wheels.push({ corner, flip, spin, left, front: frontW, side, stock, pkg });
     }
     // rear axle (solid) with its brake discs and the drive sprocket / transaxle
-    add(chassis, cylX(0.022, 0.022, trackR - WR, 16), M.alu, 0, RR, zR);
+    add(chassis, cylX(0.022, 0.022, trackR - WR * 0.8, 16), M.alu, 0, RR, zR);                 // (its ends in the hubs)
     if (BP) add(chassis, rbox(0.3, 0.18, 0.2, 0.03), M.cast, 0.02, RR + 0.02, zR - 0.04);
     else add(chassis, cylX(0.08, 0.08, 0.006, 28), M.cast, 0.12, RR, zR);
     for (const sx of [-1, 1]) add(chassis, cylX(BP ? 0.07 : 0.08, BP ? 0.07 : 0.08, 0.006, 24), M.cast, sx * (trackR / 2 - WR / 2 - 0.04), RR, zR);
+    // the spindles: from each kingpin into its wheel's hub, wherever the steering and the suspension put the wheel
+    const spindles = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8), M.chrome); m.castShadow = true; rootG.add(m); return { m, w: wheels[i], kp: toRoot(V3(wheels[i].side * (trackF / 2 - WF / 2 - 0.08), RF, zF)) }; });
+    const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    function afterWheels() {
+      for (const s of spindles) {
+        const c = s.w.corner; _b.set(-s.w.side * WF * 0.4, 0, 0).applyQuaternion(c.quaternion).add(c.position);
+        _a.subVectors(_b, s.kp); const len = _a.length();
+        s.m.position.addVectors(s.kp, _b).multiplyScalar(0.5); s.m.quaternion.setFromUnitVectors(_up, _a.multiplyScalar(1 / Math.max(len, 1e-6))); s.m.scale.set(0.014, len, 0.014);
+      }
+    }
+    afterWheels();
     // tie rods (static)
     for (const sx of [-1, 1]) tubeAB(model, V3(0, RF + 0.02, zF + 0.06), V3(sx * (trackF / 2 - WF / 2 - 0.08), RF + 0.02, zF + 0.05), 0.008, M.chrome, 6);
 
@@ -419,7 +439,7 @@
     return {
       root: rootG, model, exterior: model, interior: model, wheels, steerWheel, eye: toRoot(eye),
       exhaustTips: tips, materials: M, headlights: [], tailLens: [], mirrors: [],
-      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, variant: 'mower', cls: CLS,
+      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, afterWheels, variant: 'mower', cls: CLS,
     };
   }
 

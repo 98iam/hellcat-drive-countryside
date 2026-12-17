@@ -505,8 +505,10 @@
     add(model, rbox(0.36, 0.34, 0.36, 0.06), M.cast, 0, RR, zR);
     add(model, cylZ(0.15, 0.15, 0.05, 32), M.polish, 0, RR, zR + 0.2);
     for (const sx of [-1, 1]) {
-      const inner = 0.17, outer = trackR / 2 - TWR / 2 - 0.02;
-      add(model, cylX(0.055, 0.06, outer - inner, 20), M.cast, sx * (inner + outer) / 2, RR, zR);
+      // (the housing runs 3 cm into the rim's barrel, where the spinning axle stub takes over: it stopped short of the barrel
+      // mouth, the axle ending in mid-air and the wheel an empty drum seen from behind)
+      const inner = 0.17, outer = trackR / 2 - TWR / 2 - 0.02, hEnd = trackR / 2 - (TWR - 0.05) / 2 + 0.03;
+      add(model, cylX(0.055, 0.06, hEnd - inner, 20), M.cast, sx * (inner + hEnd) / 2, RR, zR);
       add(model, cylX(0.165, 0.165, 0.03, 32), M.carbon, sx * (outer - 0.1), RR, zR);            // carbon rotor
       add(model, rbox(0.06, 0.14, 0.12, 0.02), M.redA, sx * (outer - 0.1), RR + 0.12, zR + 0.08);  // caliper
     }
@@ -682,9 +684,13 @@
     const frontP = FC ? [[0.2, -0.05], [0.24, -0.057], [0.285, -0.056], [0.306, -0.045], [RF, -0.025], [RF, 0.025], [0.306, 0.045], [0.285, 0.056], [0.24, 0.057], [0.2, 0.05]]
       : [[0.218, -0.03], [0.245, -0.034], [0.268, -0.033], [0.281, -0.026], [RF, -0.012], [RF, 0.012], [0.281, 0.026], [0.268, 0.033], [0.245, 0.034], [0.218, 0.03]];
     const tyreFGeo = latheX(frontP, 48);
+    // (the barrels both sides: single-sided, from inboard their inner wall was culled and so was the tyre's inside, and the
+    // eye went out through the wheel round the back of the face)
+    M.aluD = M.aluD || Object.assign(M.alu.clone(), { side: THREE.DoubleSide });
     function rearRim(g) {
       const w = TWR - 0.05;
-      add(g, cylX(0.205, 0.205, w, 48, true), M.alu, 0, 0, 0);
+      add(g, cylX(0.205, 0.205, w, 48, true), M.aluD, 0, 0, 0);
+      add(g, cylX(0.05, 0.05, w - 0.058, 20), M.cast, -0.029, 0, 0);     // axle stub, barrel mouth to the back of the face
       add(g, new THREE.TorusGeometry(0.212, 0.012, 8, 56), M.polish, w / 2, 0, 0, 0, Math.PI / 2, 0);
       add(g, new THREE.TorusGeometry(0.212, 0.012, 8, 56), M.alu, -w / 2, 0, 0, 0, Math.PI / 2, 0);
       // beadlock ring and its bolts
@@ -698,7 +704,7 @@
     }
     function frontRim(g) {
       const rr = FC ? 0.198 : 0.214, rw = FC ? 0.1 : 0.06, ns = FC ? 5 : 6;
-      add(g, cylX(rr, rr, rw, 40, true), M.alu, 0, 0, 0);
+      add(g, cylX(rr, rr, rw, 40, true), M.aluD, 0, 0, 0);
       add(g, new THREE.TorusGeometry(rr + 0.002, 0.007, 6, 40), M.polish, rw / 2, 0, 0, 0, Math.PI / 2, 0);
       add(g, cylX(0.03, 0.03, rw + 0.01, 16), M.polish, 0, 0, 0);
       for (let q = 0; q < ns; q++) { const a = q * Math.PI * 2 / ns; const sp = add(g, new THREE.BoxGeometry(0.012, rr - 0.024, FC ? 0.034 : 0.02), M.polish, rw * 0.3, 0, 0); sp.rotation.x = a; sp.geometry.translate(0, rr / 2 - 0.007, 0); }
@@ -716,6 +722,9 @@
       if (frontW) {
         stock = [add(spin, tyreFGeo, M.rubber, 0, 0, 0)]; pkg = [add(spin, ribF, M.rubber, 0, 0, 0)]; frontRim(spin);
         add(flip, new THREE.BoxGeometry(0.05, 0.08, 0.06), M.polish, -0.06, 0, 0);          // spindle
+        // steering arm, spindle back to the tie rod's end (it ended in mid-air 4 cm behind the spindle). On the corner, not
+        // the flip, so it points rearward on both sides
+        if (!FC) add(corner, new THREE.BoxGeometry(0.016, 0.016, 0.06), M.polish, -side * 0.078, -0.04, 0.05);
       } else {
         tyre = add(spin, slickGeo, M.slick, 0, 0, 0); rearRim(spin);
         stock = [tyre]; pkg = [add(spin, slickGeo, M.paddle, 0, 0, 0), add(spin, paddleGeo, M.rubber, 0, 0, 0)];

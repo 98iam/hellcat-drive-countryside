@@ -8845,8 +8845,21 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         add(ext, disc(0.001, fR, 0.003), M.paintPlain, 0, 0, 0, 0, 0, 0, false);      // the door, flush with the panel
       }
     }
-    // underbody (hides the inside from low angles)
-    add(ext, new THREE.BoxGeometry(1.7, 0.02, 4.7), M.black, 0, 0.2, 0.05, 0, 0, 0, false);
+    // underbody (hides the inside from low angles), kept out of the wheels: in one piece it ran through all four, a fixed
+    // black plate behind the spokes and into each tyre's inner sidewall. Narrowed to the wheel-well walls through the arches
+    M.blackD = M.blackD || Object.assign(M.black.clone(), { side: THREE.DoubleSide });
+    const aF = AXLE - ARCH_R, aR = AXLE + ARCH_R, WELL_F = 0.44, WELL_R = 0.6;
+    for (const [z0, z1, w] of [[-2.3, -aR, 1.7], [-aR, -aF, WELL_F * 2], [-aF, aF, 1.7], [aF, aR, WELL_R * 2], [aR, 2.4, 1.7]])
+      add(ext, new THREE.BoxGeometry(w, 0.02, z1 - z0), M.black, 0, 0.2, (z0 + z1) / 2, 0, 0, 0, false);
+    // wheel-well walls: the arch only lifts the body's bottom line, so each axle sat in an open tunnel across the car and a
+    // side view saw the scenery beyond through the gap round the tyre. Front ones inboard of the inner tyre at full lock
+    // (KO2s too, 0.458), rear ones of the widest rear's inner face (0.644); the top tucks 1 cm up into the body
+    {
+      const r = ARCH_R + 0.01, a0 = Math.asin((AXLE_Y - 0.2) / r);
+      const s = new THREE.Shape(); s.moveTo(-r * Math.cos(a0), 0.2); s.absarc(0, AXLE_Y, r, Math.PI + a0, -a0, true); s.closePath();
+      const wellG = new THREE.ShapeGeometry(s, 24); wellG.rotateY(Math.PI / 2);
+      for (const sx of [-1, 1]) for (const zc of [-AXLE, AXLE]) add(ext, wellG, M.blackD, sx * (zc < 0 ? WELL_F : WELL_R), 0, zc, 0, 0, 0, false);
+    }
 
     // ---------------- Drag Pak livery: centre stripe with tracers, side billboards, windshield banner
     let chute = null;
@@ -9019,10 +9032,11 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     // 20" P Zero / Nitto (Hellcat), 17" ET Street R rears and 18" skinny fronts (Demon 170)
     const tireGeos = { street: tireGeo(0.275, 0.254, 0.364), drag: tireGeo(0.315, 0.254, 0.364), etstreet: tireGeo(0.315, 0.216, 0.373), skinny: tireGeo(0.245, 0.2286, 0.363),
       etdragpro: tireGeo(0.245, 0.1905, 0.381), runner: tireGeo(0.105, 0.2159, 0.349), etdrag: tireGeo(0.3, 0.1905, 0.3747),
-      offroad: tireGeo(0.285, 0.254, 0.398) };       // KO2 carcass; the 13 mm tread blocks are a separate mesh on top
+      offroad: tireGeo(0.285, 0.254, 0.387) };       // KO2 carcass; the 13 mm tread blocks are a separate mesh on top, their tops at the physics' 0.4
     const tireMats = {};
     for (const k of Object.keys(tireGeos)) tireMats[k] = new THREE.MeshStandardMaterial({ map: k === 'offroad' ? koTex() : tireTex(k), roughness: 0.89 });
     const RIM_R = { street: 0.254, drag: 0.254, etstreet: 0.216, skinny: 0.2286, etdragpro: 0.1905, runner: 0.2159, etdrag: 0.1905, offroad: 0.254 };
+    const TIRE_W = { street: 0.275, drag: 0.315, etstreet: 0.315, skinny: 0.245, etdragpro: 0.245, runner: 0.105, etdrag: 0.3, offroad: 0.285 };
     // KO2 tread: staggered centre blocks, big shoulder blocks, and alternating long / short lugs that wrap onto the sidewall
     function koLugGeo(R, hw) {
       const parts = [], N = 40, dep = 0.013, half = Math.PI / N;
@@ -9040,7 +9054,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       }
       return mergeGeos(THREE, parts);
     }
-    const koLugs = koLugGeo(0.411, 0.1425);
+    const koLugs = koLugGeo(0.4, 0.1425);
     // Drag Pak wheels: polished Weld 17x4.5 fronts, 15x10 double-beadlock rears (outer face = +X)
     function buildDragRim(g, frontW) {
       const R = frontW ? 0.212 : 0.188, W2 = frontW ? 0.055 : 0.125;
@@ -9069,10 +9083,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       add(g, hub, M.polish, cx + 0.005, 0, 0);
       const lug = new THREE.CylinderGeometry(0.009, 0.009, 0.025, 6); lug.rotateZ(Math.PI / 2);
       for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 + 0.3; add(g, lug, M.chrome, cx + 0.03, Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0, 0, 0, false); }
-      // (the dark back across the inboard end, facing inboard: facing out, it was culled seen from inside the car and the
-      // runner was see-through behind its spokes)
+      // (the dark back across the inboard end, drawn both sides: single-sided, whichever way it faced the wheel was
+      // see-through behind its spokes from the other side)
       const back = new THREE.CircleGeometry(R - 0.004, 32); back.rotateY(-Math.PI / 2);
-      add(g, back, M.black, -W2 + 0.02, 0, 0, 0, 0, 0, false);
+      add(g, back, M.blackD || (M.blackD = Object.assign(M.black.clone(), { side: THREE.DoubleSide })), -W2 + 0.02, 0, 0, 0, 0, 0, false);
     }
     // split five-spoke rim face
     const spokeShape = new THREE.Shape();
@@ -9167,8 +9181,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         w.tire.material = tireMats[t];
         w.lugs.visible = t === 'offroad';
         if (w.dragRim) { w.dragRim.visible = t !== 'offroad'; w.stdRim.visible = t === 'offroad'; }
-        const sc = RIM_R[t] / 0.254;
-        w.stdRim.scale.set(1, sc, sc);
+        // (the rim to the tyre's width too: a fixed 0.24 m on the 315s left its lip 2 cm inside the outer bead and the
+        // barrel short of the inner one, slits into the open tyre section that showed daylight at an angle)
+        const sc = RIM_R[t] / 0.254, wx = Math.max(0.85, (TIRE_W[t] - 0.035) / 0.24);
+        w.stdRim.scale.set(wx, sc, sc);
       }
     }
 
@@ -9179,7 +9195,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     M.alcantara.color.setHex(0x2a2a2d);
     const cabinLight = new THREE.PointLight(0xfff1e2, 1.6, 2.8, 1.2); cabinLight.position.set(-0.15, 1.3, 0.3); intr.add(cabinLight);
     // floor & tunnel
-    add(intr, new THREE.BoxGeometry(1.64, 0.03, 2.5), M.carpet, 0, 0.27, 0.35, 0, 0, 0, false);
+    // (narrowed to the wheel wells past the rear arch's leading edge: full width, its corners ran through the rear wheels)
+    add(intr, new THREE.BoxGeometry(1.64, 0.03, aF + 0.9), M.carpet, 0, 0.27, (aF - 0.9) / 2, 0, 0, 0, false);
+    add(intr, new THREE.BoxGeometry(WELL_R * 2, 0.03, 1.6 - aF), M.carpet, 0, 0.27, (aF + 1.6) / 2, 0, 0, 0, false);
     add(intr, new THREE.BoxGeometry(0.26, 0.2, 2.2), M.carpet, 0, 0.37, 0.25, 0, 0, 0, false);
     // dashboard: extruded side profile across the full width
     const dashS = new THREE.Shape();
@@ -9799,8 +9817,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     for (const sx of [-1, 1]) {
       for (const y of [0.24, 0.78]) tubeAB(model, V3(sx * 0.5, y, zW0 + 0.08), V3(sx * 0.5, y, zW0 - 0.62), 0.026, M.accent);
       for (const z of [zW0 + 0.08, zW0 - 0.62]) tubeAB(model, V3(sx * 0.5, 0.22, z), V3(sx * 0.5, 0.8, z), 0.026, M.accent);
-      tubeAB(model, V3(sx * 0.5, 0.78, zW0 + 0.08), V3(sx * 0.36, RAIL_Y + 0.05, zF + 0.25), 0.028, M.accent);
-      tubeAB(model, V3(sx * 0.5, 0.24, zW0 + 0.08), V3(sx * 0.36, RAIL_Y - 0.06, zF + 0.1), 0.024, M.accent);
+      // (into the rail level with the cradle's back posts: run back to the axle, past ~0.3 rad of lock the front tyre swept
+      // through both braces)
+      tubeAB(model, V3(sx * 0.5, 0.78, zW0 + 0.08), V3(sx * 0.36, RAIL_Y + 0.05, zW0 + 0.06), 0.028, M.accent);
+      tubeAB(model, V3(sx * 0.5, 0.24, zW0 + 0.08), V3(sx * 0.36, RAIL_Y - 0.06, zW0 + 0.06), 0.024, M.accent);
     }
     tubeAB(model, V3(-0.5, 0.8, zW0 - 0.62), V3(0.5, 0.8, zW0 - 0.62), 0.03, M.accent);
     tubeAB(model, V3(-0.5, 0.8, zW0 + 0.08), V3(0.5, 0.8, zW0 + 0.08), 0.026, M.accent);
@@ -10045,32 +10065,36 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     add(model, new THREE.TorusGeometry(0.07, 0.025, 10, 20), M.chrome, 0, 0.51, zR + 0.95, 0, Math.PI / 2, 0);
 
     // ---------------------------------------------------------------- wheels
-    // rear: 30.5L-32 cut pulling tyre - tall round-shouldered carcass and sharpened chevron bars
+    // rear: 30.5L-32 cut pulling tyre - tall round-shouldered carcass and sharpened chevron bars. The bars' tips sit on the
+    // physics radius (0.87, the R-2s' 0.915), the carcass the bar depth under it: drawn on the radius, the bars stood 5.5 cm
+    // proud and sank that far into the ground. (RR stays the axle height for the frame and fenders.)
+    const RRc = RR - 0.055, cr = (r) => 0.41 + (r - 0.41) * (RRc - 0.41) / (RR - 0.41);
     const tyreR = latheX([[0.41, -0.33], [0.46, -0.365], [0.56, -0.39], [0.68, -0.392], [0.78, -0.375], [0.835, -0.34], [RR - 0.012, -0.28],
-      [RR, -0.2], [RR, 0.2], [RR - 0.012, 0.28], [0.835, 0.34], [0.78, 0.375], [0.68, 0.392], [0.56, 0.39], [0.46, 0.365], [0.41, 0.33]], 64);
+      [RR, -0.2], [RR, 0.2], [RR - 0.012, 0.28], [0.835, 0.34], [0.78, 0.375], [0.68, 0.392], [0.56, 0.39], [0.46, 0.365], [0.41, 0.33]].map(([r, x]) => [cr(r), x]), 64);
     // (the left wheel sits in a group turned 180 deg, so it gets a mirrored set)
     function lugs(dir) {
       const list = [];
       for (let k = 0; k < 46; k++) {
         const side = k & 1 ? 1 : -1, phi = k * Math.PI * 2 / 46;
         const b = new THREE.BoxGeometry(0.4, 0.07, 0.05);
-        b.rotateY(-side * dir * 0.62); b.translate(side * 0.18, RR + 0.02, 0);
+        b.rotateY(-side * dir * 0.62); b.translate(side * 0.18, RRc + 0.02, 0);
         // wrap over the shoulder a little
-        const sh = new THREE.BoxGeometry(0.08, 0.12, 0.05); sh.rotateZ(side * 0.7); sh.translate(side * 0.36, RR - 0.04, dir * 0.12);
+        const sh = new THREE.BoxGeometry(0.08, 0.12, 0.05); sh.rotateZ(side * 0.7); sh.translate(side * 0.36, RRc - 0.04, dir * 0.12);
         b.rotateX(phi); sh.rotateX(phi); list.push(b, sh);
       }
       return mergeGeos(list);
     }
     const lugGeoR = lugs(1), lugGeoL = lugs(-1);
     // off-road package: R-2 deep-lug rears - fewer, far taller bars at a steeper angle, uncut (the rolling radius grows
-    // from 0.87 to 0.915 m with them), and lugged fronts
+    // from 0.87 to 0.915 m with them: their tips land there, clear of the fender shell at full bump), and lugged fronts
     function deepLugs(dir) {
       const list = [];
       for (let k = 0; k < 34; k++) {
         const side = k & 1 ? 1 : -1, phi = k * Math.PI * 2 / 34;
         const b = new THREE.BoxGeometry(0.42, 0.13, 0.075);
-        b.rotateY(-side * dir * 0.78); b.translate(side * 0.19, RR + 0.035, 0);
-        const sh = new THREE.BoxGeometry(0.1, 0.17, 0.075); sh.rotateZ(side * 0.7); sh.translate(side * 0.37, RR - 0.02, dir * 0.15);
+        b.rotateY(-side * dir * 0.78); b.translate(side * 0.19, RRc + 0.035, 0);
+        // (the shoulder 3 cm in: at 0.37 its corner stood 2.3 cm out through the painted inner fender wall and its decal)
+        const sh = new THREE.BoxGeometry(0.1, 0.17, 0.075); sh.rotateZ(side * 0.7); sh.translate(side * 0.34, RRc - 0.02, dir * 0.15);
         b.rotateX(phi); sh.rotateX(phi); list.push(b, sh);
       }
       return mergeGeos(list);
@@ -10089,22 +10113,30 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
     const flugR = frontLugs(1), flugL = frontLugs(-1);
     // polished 32 in rim: lip, deep cone dish, centre plate with nuts, planetary hub
+    // (the rims' open surfaces drawn both sides: the dishes are cones whose front faces point inboard, so from outboard the
+    // polished funnel was culled and the eye went 53 cm down to the back disc, and from inboard the back disc and barrel were)
+    const polishD = Object.assign(M.polish.clone(), { side: THREE.DoubleSide }), aluD = Object.assign(M.alu.clone(), { side: THREE.DoubleSide });
+    const steelD = Object.assign(M.steel.clone(), { side: THREE.DoubleSide });
     function rearRim(g) {
       const lip = new THREE.TorusGeometry(0.405, 0.024, 10, 56); lip.rotateY(Math.PI / 2); add(g, lip, M.polish, 0.33, 0, 0);
-      const dish = new THREE.CylinderGeometry(0.23, 0.4, 0.2, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polish, 0.23, 0, 0);
+      const dish = new THREE.CylinderGeometry(0.23, 0.4, 0.2, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, polishD, 0.23, 0, 0);
       const plate = new THREE.CylinderGeometry(0.23, 0.23, 0.02, 40); plate.rotateZ(Math.PI / 2); add(g, plate, M.polish, 0.13, 0, 0);
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; const n = new THREE.CylinderGeometry(0.02, 0.02, 0.04, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, 0.15, Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0, 0, 0, false); }
       const hub = new THREE.CylinderGeometry(0.13, 0.17, 0.2, 32); hub.rotateZ(-Math.PI / 2); add(g, hub, M.polish, 0.24, 0, 0);
       const cap = new THREE.CylinderGeometry(0.1, 0.13, 0.05, 32); cap.rotateZ(-Math.PI / 2); add(g, cap, M.cast, 0.36, 0, 0);
-      const barrel = new THREE.CylinderGeometry(0.4, 0.4, 0.66, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.alu, 0, 0, 0);
-      const back = new THREE.CircleGeometry(0.4, 40); back.rotateY(Math.PI / 2); add(g, back, M.steel, -0.2, 0, 0, 0, 0, 0, false);
+      const barrel = new THREE.CylinderGeometry(0.4, 0.4, 0.66, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, aluD, 0, 0, 0);
+      const back = new THREE.CircleGeometry(0.4, 40); back.rotateY(Math.PI / 2); add(g, back, steelD, -0.2, 0, 0, 0, 0, 0, false);
     }
     // front: ribbed steering tyre on a polished rim
     const tyreF = latheX([[0.2, -0.1], [0.24, -0.11], [0.31, -0.112], [0.35, -0.1], [RF - 0.004, -0.07], [RF, -0.055], [RF - 0.012, -0.04], [RF, -0.025],
       [RF - 0.012, -0.01], [RF, 0.005], [RF - 0.012, 0.02], [RF, 0.035], [RF - 0.012, 0.05], [RF, 0.06], [RF - 0.004, 0.075], [0.35, 0.1], [0.31, 0.112], [0.24, 0.11], [0.2, 0.1]], 48);
     function frontRim(g) {
       const lip = new THREE.TorusGeometry(0.2, 0.014, 8, 40); lip.rotateY(Math.PI / 2); add(g, lip, M.polish, 0.1, 0, 0);
-      const dish = new THREE.CylinderGeometry(0.1, 0.195, 0.07, 36, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polish, 0.07, 0, 0);
+      const dish = new THREE.CylinderGeometry(0.1, 0.195, 0.07, 36, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, polishD, 0.07, 0, 0);
+      // barrel bead to bead (out to the lug fronts' wider inner bead) and a plate across the dish's narrow end (it had
+      // neither: from inboard the eye went into the tyre's culled inside and out through the wheel, and round the hub)
+      const barrel = new THREE.CylinderGeometry(0.197, 0.197, 0.22, 40, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, polishD, -0.01, 0, 0);
+      const plate = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 32); plate.rotateZ(Math.PI / 2); add(g, plate, M.polish, 0.035, 0, 0);
       const hub = new THREE.CylinderGeometry(0.06, 0.09, 0.1, 24); hub.rotateZ(-Math.PI / 2); add(g, hub, M.polish, 0.06, 0, 0);
       for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; const n = new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, 0.05, Math.cos(a) * 0.11, Math.sin(a) * 0.11, 0, 0, 0, false); }
     }
@@ -10705,8 +10737,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     add(model, rbox(0.36, 0.34, 0.36, 0.06), M.cast, 0, RR, zR);
     add(model, cylZ(0.15, 0.15, 0.05, 32), M.polish, 0, RR, zR + 0.2);
     for (const sx of [-1, 1]) {
-      const inner = 0.17, outer = trackR / 2 - TWR / 2 - 0.02;
-      add(model, cylX(0.055, 0.06, outer - inner, 20), M.cast, sx * (inner + outer) / 2, RR, zR);
+      // (the housing runs 3 cm into the rim's barrel, where the spinning axle stub takes over: it stopped short of the barrel
+      // mouth, the axle ending in mid-air and the wheel an empty drum seen from behind)
+      const inner = 0.17, outer = trackR / 2 - TWR / 2 - 0.02, hEnd = trackR / 2 - (TWR - 0.05) / 2 + 0.03;
+      add(model, cylX(0.055, 0.06, hEnd - inner, 20), M.cast, sx * (inner + hEnd) / 2, RR, zR);
       add(model, cylX(0.165, 0.165, 0.03, 32), M.carbon, sx * (outer - 0.1), RR, zR);            // carbon rotor
       add(model, rbox(0.06, 0.14, 0.12, 0.02), M.redA, sx * (outer - 0.1), RR + 0.12, zR + 0.08);  // caliper
     }
@@ -10882,9 +10916,13 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     const frontP = FC ? [[0.2, -0.05], [0.24, -0.057], [0.285, -0.056], [0.306, -0.045], [RF, -0.025], [RF, 0.025], [0.306, 0.045], [0.285, 0.056], [0.24, 0.057], [0.2, 0.05]]
       : [[0.218, -0.03], [0.245, -0.034], [0.268, -0.033], [0.281, -0.026], [RF, -0.012], [RF, 0.012], [0.281, 0.026], [0.268, 0.033], [0.245, 0.034], [0.218, 0.03]];
     const tyreFGeo = latheX(frontP, 48);
+    // (the barrels both sides: single-sided, from inboard their inner wall was culled and so was the tyre's inside, and the
+    // eye went out through the wheel round the back of the face)
+    M.aluD = M.aluD || Object.assign(M.alu.clone(), { side: THREE.DoubleSide });
     function rearRim(g) {
       const w = TWR - 0.05;
-      add(g, cylX(0.205, 0.205, w, 48, true), M.alu, 0, 0, 0);
+      add(g, cylX(0.205, 0.205, w, 48, true), M.aluD, 0, 0, 0);
+      add(g, cylX(0.05, 0.05, w - 0.058, 20), M.cast, -0.029, 0, 0);     // axle stub, barrel mouth to the back of the face
       add(g, new THREE.TorusGeometry(0.212, 0.012, 8, 56), M.polish, w / 2, 0, 0, 0, Math.PI / 2, 0);
       add(g, new THREE.TorusGeometry(0.212, 0.012, 8, 56), M.alu, -w / 2, 0, 0, 0, Math.PI / 2, 0);
       // beadlock ring and its bolts
@@ -10898,7 +10936,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
     function frontRim(g) {
       const rr = FC ? 0.198 : 0.214, rw = FC ? 0.1 : 0.06, ns = FC ? 5 : 6;
-      add(g, cylX(rr, rr, rw, 40, true), M.alu, 0, 0, 0);
+      add(g, cylX(rr, rr, rw, 40, true), M.aluD, 0, 0, 0);
       add(g, new THREE.TorusGeometry(rr + 0.002, 0.007, 6, 40), M.polish, rw / 2, 0, 0, 0, Math.PI / 2, 0);
       add(g, cylX(0.03, 0.03, rw + 0.01, 16), M.polish, 0, 0, 0);
       for (let q = 0; q < ns; q++) { const a = q * Math.PI * 2 / ns; const sp = add(g, new THREE.BoxGeometry(0.012, rr - 0.024, FC ? 0.034 : 0.02), M.polish, rw * 0.3, 0, 0); sp.rotation.x = a; sp.geometry.translate(0, rr / 2 - 0.007, 0); }
@@ -10916,6 +10954,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       if (frontW) {
         stock = [add(spin, tyreFGeo, M.rubber, 0, 0, 0)]; pkg = [add(spin, ribF, M.rubber, 0, 0, 0)]; frontRim(spin);
         add(flip, new THREE.BoxGeometry(0.05, 0.08, 0.06), M.polish, -0.06, 0, 0);          // spindle
+        // steering arm, spindle back to the tie rod's end (it ended in mid-air 4 cm behind the spindle). On the corner, not
+        // the flip, so it points rearward on both sides
+        if (!FC) add(corner, new THREE.BoxGeometry(0.016, 0.016, 0.06), M.polish, -side * 0.078, -0.04, 0.05);
       } else {
         tyre = add(spin, slickGeo, M.slick, 0, 0, 0); rearRim(spin);
         stock = [tyre]; pkg = [add(spin, slickGeo, M.paddle, 0, 0, 0), add(spin, paddleGeo, M.rubber, 0, 0, 0)];
@@ -11576,7 +11617,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       const WIN1 = rr(ZC0 + 0.08, 2.12, ZD0 - 0.06, 2.82, 0.04), WIN2 = rr(ZD0 + 0.1, 2.15, ZD1 - 0.1, 2.84, 0.05);
       // the wheel openings: the box's a shallow notch over the back tyre as the photo has it, the cab's a rounded one over
       // the front - dark tubs behind both take the tyres when the suspension's compressed (they're mostly outboard)
-      const AR = [[zR - 0.55, YB0], [zR - 0.35, 1.78], [zR + 0.6, 1.78], [zR + 0.8, YB0]], AF = [zF - 0.63, zF + 0.65], AFY = 1.95;
+      // (both up to clear the tyre at full bump - ~1.97 m, 2.01 on the full-depth lugs, with the 16 psi tyre's deflection
+      // under the landing; the box's notch wider at its foot for the tyre there. They cut through it, 2-20 cm)
+      const AR = [[zR - 0.85, YB0], [zR - 0.55, 2.04], [zR + 0.6, 2.04], [zR + 0.85, YB0]], AF = [zF - 0.63, zF + 0.65], AFY = 2.02;
       // ---- the livery: one canvas a side over the cab and the box
       const liv = [0, 1].map(() => canvasTex(2048, 816, () => {}));
       function drawSide(c, left, paint) {
@@ -11590,10 +11633,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         for (let k = 0; k < 60; k++) { const x = Math.random() * w, y = Math.random() * h, r = 30 + Math.random() * 120, gr = g.createRadialGradient(x, y, 0, x, y, r);
           gr.addColorStop(0, `rgba(255,255,255,${0.02 + Math.random() * 0.04})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
         // the door's seams, the cab's lower edge
-        g.strokeStyle = dk(0.45); g.lineWidth = 4; g.strokeRect(...R(ZD0, 1.99, ZD1, 2.96));
+        g.strokeStyle = dk(0.45); g.lineWidth = 4; g.strokeRect(...R(ZD0, AFY + 0.04, ZD1, 2.96));
         g.fillStyle = dk(0.6); g.fillRect(...R(LZ0, YC0, ZC1, YC0 + 0.03));
         // ALLSTAR on a black plate under the door's window
-        { const [x, y, ww, hh] = R(ZD0 + 0.12, 1.98, ZD1 - 0.12, 2.1); g.fillStyle = '#0d0d0f'; g.fillRect(x, y, ww, hh);
+        { const [x, y, ww, hh] = R(ZD0 + 0.12, AFY + 0.02, ZD1 - 0.12, 2.13); g.fillStyle = '#0d0d0f'; g.fillRect(x, y, ww, hh);
           g.save(); g.translate(x + ww / 2, y + hh / 2); g.transform(1, 0, -0.2, 1, 0, 0); g.font = `italic 900 ${hh * 0.82}px Impact, "Arial Black", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.lineWidth = 4; g.strokeStyle = '#8a1014'; g.strokeText('ALLSTAR', 0, 2, ww * 0.94); g.fillStyle = '#f2f2ee'; g.fillText('ALLSTAR', 0, 2, ww * 0.94); g.restore();
           g.fillStyle = '#ffd21a'; star(g, x + ww * 0.08, y + hh * 0.5, hh * 0.3); }
@@ -11632,10 +11675,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
             g.font = `bold ${px}px Georgia, "Times New Roman", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#3a1a08'; g.strokeText(txt, X(z), Y(y)); g.fillStyle = gr; g.fillText(txt, X(z), Y(y)); };
           const zc = (z0 + z1) / 2;
           gold('ALL STAR', zc, 2.66, 0.12 * S); cross(g, X(zc), Y(2.47), 0.09 * S); gold('FIRE DEPT.', zc, 2.29, 0.12 * S);
-          g.fillStyle = '#e0b23a'; g.beginPath(); g.arc(X(zc), Y(2.15), 0.045 * S, 0, 7); g.fill(); g.fillStyle = dk(0.6); g.beginPath(); g.arc(X(zc), Y(2.15), 0.03 * S, 0, 7); g.fill();
-          // (the gold flourish under it)
-          g.strokeStyle = '#e0b23a'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(zc - 0.4), Y(2.03)); g.bezierCurveTo(X(zc - 0.2), Y(1.95), X(zc - 0.1), Y(2.08), X(zc), Y(2.01));
-          g.bezierCurveTo(X(zc + 0.1), Y(2.08), X(zc + 0.2), Y(1.95), X(zc + 0.4), Y(2.03)); g.stroke(); }
+          g.fillStyle = '#e0b23a'; g.beginPath(); g.arc(X(zc), Y(2.2), 0.045 * S, 0, 7); g.fill(); g.fillStyle = dk(0.6); g.beginPath(); g.arc(X(zc), Y(2.2), 0.03 * S, 0, 7); g.fill();
+          // (the gold flourish under it - inside the panel, over the raised wheel opening)
+          g.strokeStyle = '#e0b23a'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(zc - 0.4), Y(2.12)); g.bezierCurveTo(X(zc - 0.2), Y(2.04), X(zc - 0.1), Y(2.17), X(zc), Y(2.1));
+          g.bezierCurveTo(X(zc + 0.1), Y(2.17), X(zc + 0.2), Y(2.04), X(zc + 0.4), Y(2.12)); g.stroke(); }
         // the white chevrons up the box's back corner
         g.save(); g.beginPath(); g.rect(...R(ZB1 - 0.16, YB0, ZB1, YBT - 0.05)); g.clip(); g.fillStyle = '#f4f4f0';
         for (let y = YB0; y < YBT; y += 0.2) { g.beginPath(); g.moveTo(X(ZB1 - 0.16), Y(y)); g.lineTo(X(ZB1 - 0.16), Y(y + 0.07)); g.lineTo(X(ZB1), Y(y + 0.2)); g.lineTo(X(ZB1), Y(y + 0.13)); g.closePath(); g.fill(); }
@@ -11658,7 +11701,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       for (const [k, sx] of [[0, -1], [1, 1]]) {
         add(cabG, sideGeo([[ZC0, YC0], [AF[0], YC0], [AF[0], AFY - 0.14], [AF[0] + 0.14, AFY], [AF[1] - 0.14, AFY], [AF[1], AFY - 0.14], [AF[1], YC0], [ZC1, YC0], [ZC1, YCR], [ZC0 + 0.045, YCR]], [WIN1, WIN2], sx, HC), livMat[k], 0, 0, 0);
         pipeTo(cabG, [[AF[0], YC0], [AF[0], AFY - 0.14], [AF[0] + 0.14, AFY], [AF[1] - 0.14, AFY], [AF[1], AFY - 0.14], [AF[1], YC0]].map(([z, y]) => V3(sx * (HC + 0.01), y, z)), 0.02, M.black);
-        add(cabG, new THREE.BoxGeometry(HC - 0.75, AFY + 0.25 - YC0, AF[1] - AF[0]), M.ftDark, sx * (0.73 + (HC - 0.75) / 2), (YC0 + AFY + 0.25) / 2, (AF[0] + AF[1]) / 2);
+        add(cabG, new THREE.BoxGeometry(HC - 0.75, AFY + 0.18 - YC0, AF[1] - AF[0]), M.ftDark, sx * (0.73 + (HC - 0.75) / 2), (YC0 + AFY + 0.18) / 2, (AF[0] + AF[1]) / 2);
         for (const W2 of [WIN1, WIN2]) { add(cabG, sideGeo(W2, [], sx, HC - 0.03), M.ftGlass, 0, 0, 0, 0, 0, 0, false); }
         // (the window frames: dark rubber)
         for (const W2 of [WIN1, WIN2]) add(cabG, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(W2.map(([z, y]) => V3(sx * (HC + 0.005), y, z)), true), 60, 0.015, 5, true), M.black, 0, 0, 0);
@@ -12157,8 +12200,12 @@ registerProcessor('hellcat-synth', HellcatProcessor);
 
     // ---------------------------------------------------------------- wheels: 66x43.00-25 on beadlocks, planetary hubs
     // tyre carcass: tall rounded sidewalls bulging past the rim, a wide flat tread
-    const tyreGeo = latheX([[RRIM + 0.01, -0.5], [0.4, -0.54], [0.55, -0.545], [0.68, -0.535], [0.77, -0.505], [0.815, -0.46], [RT - 0.02, -0.39],
-      [RT - 0.02, 0.39], [0.815, 0.46], [0.77, 0.505], [0.68, 0.535], [0.55, 0.545], [0.4, 0.54], [RRIM + 0.01, 0.5]], 64);
+    // (d: how far the crown sits inside the physics' rolling radius - the lugs stand up out of it with their tips on it;
+    // built on top of it they stood 4 cm proud, the tyres sank into the road, and floated a slit over the carcass. The
+    // fire truck's low flotation bars on a carcass of their own, d 0)
+    const carcassGeo = (d) => latheX([[RRIM + 0.01, -0.5], [0.4, -0.54], [0.55, -0.545], [0.68, -0.535], [0.77 - d * 0.67, -0.505], [0.815 - d, -0.46], [RT - 0.02 - d, -0.39],
+      [RT - 0.02 - d, 0.39], [0.815 - d, 0.46], [0.77 - d * 0.67, 0.505], [0.68, 0.535], [0.55, 0.545], [0.4, 0.54], [RRIM + 0.01, 0.5]], 64);
+    const tyreGeo = carcassGeo(0.03), tyreFlot = FT ? carcassGeo(0) : null;
     // hand-cut paddle tread: chevron lugs across the crown and wrapping over the shoulders (mirrored for the left)
     // (deep: the off-road package's full-depth lugs - ~1 in taller, and the physics' rolling radius 2 cm bigger with them)
     function lugs(dir, deep) {
@@ -12166,18 +12213,18 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         // (the fire truck's flotation tyres: low bars curving across the crown, the shoulders smooth)
         const list = [], N = 24;
         for (let k = 0; k < N; k++) for (const side of [-1, 1]) {
-          for (const [o, a] of [[0.12, 0.25], [0.32, 0.5]]) { const b = new THREE.BoxGeometry(0.22, 0.025, 0.08); b.rotateY(-side * dir * a); b.translate(side * o, RT + 0.004, side * dir * (o - 0.1) * 0.6);
-            b.rotateX(k * Math.PI * 2 / N + (side > 0 ? Math.PI / N : 0)); list.push(b); }
+          for (const [o, a] of [[0.12, 0.25], [0.32, 0.5]]) { const b = new THREE.BoxGeometry(0.22, 0.025, 0.08); b.rotateY(-side * dir * a); b.translate(side * o, RT - 0.0125, 0);   // (swept round the tyre, not straight back off it: its end stood 3 cm proud)
+            b.rotateX(k * Math.PI * 2 / N + (side > 0 ? Math.PI / N : 0) + side * dir * (o - 0.1) * 0.6 / RT); list.push(b); }
         }
         return mergeGeos(list);
       }
-      const list = [], N = 34, lh = deep ? 0.075 : 0.055, ly = deep ? RT + 0.0225 : RT + 0.012;
+      const list = [], N = 34, lh = deep ? 0.075 : 0.055, ly = (deep ? RT + 0.02 : RT) - lh / 2;   // (tips on the rolling radius, roots in the carcass)
       for (let k = 0; k < N; k++) {
         const phi = k * Math.PI * 2 / N;
         for (const side of [-1, 1]) {
           const b = new THREE.BoxGeometry(0.46, lh, deep ? 0.12 : 0.1);
           b.rotateY(-side * dir * 0.38); b.translate(side * 0.25, ly, side * dir * 0.04);
-          const sh = new THREE.BoxGeometry(deep ? 0.14 : 0.12, deep ? 0.17 : 0.14, deep ? 0.12 : 0.1); sh.rotateZ(side * 0.75); sh.translate(side * (deep ? 0.51 : 0.5), RT - (deep ? 0.06 : 0.07), side * dir * 0.1);
+          const sh = new THREE.BoxGeometry(deep ? 0.14 : 0.12, deep ? 0.17 : 0.14, deep ? 0.12 : 0.1); sh.rotateZ(side * 0.75); sh.translate(side * (deep ? 0.51 : 0.5), RT - (deep ? 0.1 : 0.11), side * dir * 0.1);
           b.rotateX(phi + (side > 0 ? Math.PI / N : 0)); sh.rotateX(phi + (side > 0 ? Math.PI / N : 0)); list.push(b, sh);
         }
       }
@@ -12207,8 +12254,11 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       const ring = new THREE.TorusGeometry(RRIM + 0.02, 0.03, 10, 56); ring.rotateY(Math.PI / 2); add(g, ring, M.polish, 0.47, 0, 0);
       const bl = new THREE.CylinderGeometry(RRIM + 0.05, RRIM + 0.05, 0.05, 56, 1, true); bl.rotateZ(Math.PI / 2); add(g, bl, FT ? M.alu : M.black, 0.47, 0, 0);
       for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, n = new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, 0.5, Math.cos(a) * (RRIM + 0.035), Math.sin(a) * (RRIM + 0.035), 0, 0, 0, false); }
-      const dish = new THREE.CylinderGeometry(0.2, RRIM, 0.3, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polish, 0.33, 0, 0);
-      const barrel = new THREE.CylinderGeometry(RRIM, RRIM, 0.95, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.alu, 0, 0, 0);
+      // (the dish and the barrel both sides, as the fire truck's: single-sided, from outboard you look at their backs and
+      // they were culled - a see-through ring round the centre plate)
+      M.polishD = M.polishD || Object.assign(M.polish.clone(), { side: THREE.DoubleSide }); M.aluD = M.aluD || Object.assign(M.alu.clone(), { side: THREE.DoubleSide });
+      const dish = new THREE.CylinderGeometry(0.2, RRIM, 0.3, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polishD, 0.33, 0, 0);
+      const barrel = new THREE.CylinderGeometry(RRIM, RRIM, 0.95, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.aluD, 0, 0, 0);
       const plate = new THREE.CylinderGeometry(0.2, 0.2, 0.02, 40); plate.rotateZ(Math.PI / 2); add(g, plate, M.polish, 0.2, 0, 0);
       const back = new THREE.CircleGeometry(RRIM, 40); back.rotateY(-Math.PI / 2); add(g, back, M.steel, -0.44, 0, 0, 0, 0, 0, false);
       // sidewall letters on the outside
@@ -12224,11 +12274,15 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // (squash: the tyre flattens and bulges when a hard landing drives it past the end of the suspension's travel)
       const squash = new THREE.Group(); flip.add(squash);
       const spin = new THREE.Group(); squash.add(spin);
-      add(spin, tyreGeo, M.rubber, 0, 0, 0); rim(spin);
+      rim(spin);
       const lugS = add(spin, left ? lugL : lugR, M.rubber, 0, 0, 0), lugD = add(spin, left ? lugLD : lugRD, M.rubber, 0, 0, 0);
+      // (the carcass: the fire truck's flotation one rides with its bars, the lugged one with the full-depth lugs)
+      add(FT ? lugS : spin, FT ? tyreFlot : tyreGeo, M.rubber, 0, 0, 0); if (FT) add(lugD, tyreGeo, M.rubber, 0, 0, 0);
       lugD.visible = false;
       // planetary hub housing (steers with the wheel, doesn't spin)
       add(flip, cylX(0.2, 0.24, 0.3, 32), M.cast, 0.3, 0, 0);
+      // the knuckle at the axle's end: steers with the wheel too (left on the axle, at lock it swung into the tyre)
+      add(flip, cylX(0.16, 0.16, 0.3, 20), M.cast, -0.63, 0, 0);
       add(flip, cylX(0.14, 0.17, 0.1, 28), M.polish, 0.48, 0, 0);
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; add(flip, cylX(0.014, 0.014, 0.04, 6), M.chrome, 0.54, Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0, 0, 0, false); }
       wheels.push({ corner, flip, spin, squash, left, front: frontW, side, rt: RT, lugS, lugD });
@@ -12250,16 +12304,17 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     const axles = [];
     for (const zA of [zF, zR]) {
       const g = new THREE.Group(); dyn.add(g);
-      add(g, cylX(0.11, 0.11, 2 * HX - 0.95, 20), M.black, 0, 0, 0);                          // housing
+      // housing (it stops 0.78 m in from each hub, where the knuckle starts: the wheel steers about its own centre, and any
+      // further out the housing's end swings into the tyre's inner sidewall at full lock - ~0.66 rad on the inside wheel)
+      add(g, cylX(0.11, 0.11, 2 * HX - 1.56, 20), M.black, 0, 0, 0);
       add(g, new THREE.SphereGeometry(0.27, 24, 16), M.black, 0.12, -0.02, 0).scale.set(0.8, 1, 1);   // centre section
       add(g, cylX(0.2, 0.2, 0.06, 24), M.cast, 0.02, -0.02, 0);
       add(g, cylX(0.08, 0.13, 0.2, 16), M.cast, 0.12, 0, zA < 0 ? 0.28 : -0.28).rotation.set(0, Math.PI / 2, 0);   // pinion snout
-      for (const sx of [-1, 1]) add(g, cylX(0.16, 0.16, 0.14, 20), M.cast, sx * (HX - 0.55), 0, 0);   // hub ends
       const front = zA < 0, dir = front ? 1 : -1;                                              // chassis side of the axle
       const links = [], shocks = [];
       for (const sx of [-1, 1]) {
-        // lower link (long) and upper link, both forward/back from the axle to the frame
-        links.push({ rod: makeRod(M.chassis, 0.04), ax: V3(sx * 0.62, -0.12, 0), ch: V3(sx * CX, RY, zA + dir * 1.35) });
+        // lower link (long) and upper link, both forward/back from the axle to the frame (on the housing, inboard of its end)
+        links.push({ rod: makeRod(M.chassis, 0.04), ax: V3(sx * 0.55, -0.12, 0), ch: V3(sx * CX, RY, zA + dir * 1.35) });
         links.push({ rod: makeRod(M.chassis, 0.032), ax: V3(sx * 0.3, 0.2, 0), ch: V3(sx * CX * 0.6, 1.35, zA + dir * 1.0) });
         // two coil-overs and a bypass shock per side, from the axle up to the frame's shock tower
         for (const [ox, oz, col] of [[0.86, -0.12, M.blue], [0.86, 0.12, M.blue], [0.72, 0, M.red]]) {
@@ -12492,8 +12547,11 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // main rails: narrow at the front axle, out round the seat, back to the rear axle bearings
       T(V3(sx * 0.2, y0, zNose + 0.12), V3(sx * 0.27, y0, zF - 0.02)); T(V3(sx * 0.27, y0, zF - 0.02), V3(sx * 0.33, y0, -0.1));
       T(V3(sx * 0.33, y0, -0.1), V3(sx * 0.36, y0, zR - 0.02)); T(V3(sx * 0.36, y0, zR - 0.02), V3(sx * 0.28, y0 + 0.02, zTail - 0.05));
-      // front stub axles' mounts (C-brackets) and the nerf bar tubes out to the sidepods
-      T(V3(sx * 0.27, y0, zF), V3(sx * (trackF / 2 - 0.1), RF - 0.01, zF), 0.017);
+      // front stub axles' mounts (C-brackets), ending in the kingpins, and the nerf bar tubes out to the sidepods
+      T(V3(sx * 0.27, y0, zF), V3(sx * (trackF / 2 - 0.13), RF - 0.01, zF), 0.017);
+      // (the kingpin is the chassis's - the C-bracket holds it, the spindle swings about it. On the steering wheel group it
+      // orbited the wheel's centre, swinging several cm fore and aft off the bracket's end, which hung in mid-air)
+      add(chassis, new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), M.frame, sx * (trackF / 2 - 0.13), RF + 0.01, zF);
       T(V3(sx * 0.33, y0, -0.35), V3(sx * 0.62, y0 + 0.03, -0.3)); T(V3(sx * 0.62, y0 + 0.03, -0.3), V3(sx * 0.62, y0 + 0.03, 0.25));
       T(V3(sx * 0.62, y0 + 0.03, 0.25), V3(sx * 0.36, y0, 0.3));
       // seat stays up to the seat's upper edge
@@ -12690,7 +12748,11 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
     const knobF = knobby(0.152, 0.127), knobR = knobby(0.165, 0.165);
     function rim(g, w) {
-      const barrel = new THREE.CylinderGeometry(0.066, 0.066, w * 0.95, 28, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.mag, 0, 0, 0);
+      // (the barrel both sides, and a hub through it from the inboard bead to the face: single-sided, seen from inboard the
+      // wheel was see-through, and the rear axle - and the front spindle - ran into nothing)
+      const barrel = new THREE.CylinderGeometry(0.066, 0.066, w * 0.95, 28, 1, true); barrel.rotateZ(Math.PI / 2);
+      add(g, barrel, M.magD || (M.magD = Object.assign(M.mag.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
+      add(g, cylX(0.03, 0.03, w * 0.75, 12), M.alu, -w * 0.075, 0, 0);
       const face = new THREE.CylinderGeometry(0.066, 0.066, 0.008, 28); face.rotateZ(Math.PI / 2); add(g, face, M.mag, w * 0.3, 0, 0);
       for (let k = 0; k < 3; k++) { const a = k * 2.094; const n = new THREE.CylinderGeometry(0.006, 0.006, 0.02, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, w * 0.3 + 0.01, Math.cos(a) * 0.035, Math.sin(a) * 0.035, 0, 0, 0, false); }
       add(g, cylX(0.018, 0.022, 0.03, 12), M.alu, w * 0.3 + 0.01, 0, 0);
@@ -12708,13 +12770,23 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       const knob = (frontW ? knobF : knobR).map((g) => { const m = add(spin, g, M.rubber, 0, 0, 0); m.visible = false; return m; });
       if (frontW) {
         rim(spin, WF);
-        // spindle and kingpin (steers, doesn't spin), a brake disc on the KZ
-        add(flip, cylX(0.012, 0.012, 0.12, 8), M.chrome, -0.07, 0, 0);
-        add(flip, new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), M.frame, -0.13, 0.01, 0);
+        // a brake disc on the KZ (steers, doesn't spin); the spindle from the chassis's kingpin is placed every frame
         if (KZ || SC) { add(flip, cylX(0.075, 0.075, 0.005, 24), M.cast, -0.06, 0, 0); add(flip, rbox(0.03, 0.05, 0.06, 0.008), M.red, -0.06, 0.06, 0); }
       } else rim(spin, WR);
       wheels.push({ corner, flip, spin, left, front: frontW, side, stock, knob });
     }
+    // the spindles: from each kingpin (on the chassis) into its wheel's hub, wherever the steering and the suspension put
+    // the wheel (afterWheels)
+    const spindles = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8), M.chrome); m.castShadow = true; rootG.add(m); return { m, w: wheels[i], kp: toRoot(V3(wheels[i].side * (trackF / 2 - 0.13), RF, zF)) }; });
+    const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    function afterWheels() {
+      for (const s of spindles) {
+        const c = s.w.corner; _b.set(-s.w.side * WF * 0.35, 0, 0).applyQuaternion(c.quaternion).add(c.position);
+        _a.subVectors(_b, s.kp); const len = _a.length();
+        s.m.position.addVectors(s.kp, _b).multiplyScalar(0.5); s.m.quaternion.setFromUnitVectors(_up, _a.multiplyScalar(1 / Math.max(len, 1e-6))); s.m.scale.set(0.012, len, 0.012);
+      }
+    }
+    afterWheels();
     // tie rods from the column to the spindles (static - a little artistic licence)
     for (const sx of [-1, 1]) tubeAB(model, V3(0, 0.1, -0.74), V3(sx * (trackF / 2 - 0.16), 0.11, zF + 0.05), 0.007, M.chrome, 6);
 
@@ -12755,7 +12827,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     return {
       root: rootG, model, exterior: model, interior: model, wheels, steerWheel, eye: toRoot(eye),
       exhaustTips: tips, materials: M, headlights, tailLens: [], mirrors: [],
-      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, variant: 'kart', cls: CLS,
+      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, afterWheels, variant: 'kart', cls: CLS,
     };
   }
 
@@ -12887,7 +12959,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     if (BP) {
       // two stamped channels, nose to tail, and the front axle beam on its centre pivot; a closed-loop rear bumper
       for (const sx of [-1, 1]) add(chassis, new THREE.BoxGeometry(0.035, 0.1, zTail - zNose - 0.1), M.frame, sx * 0.2, 0.24, (zNose + zTail) / 2 + 0.03);
-      add(chassis, new THREE.BoxGeometry(trackF - 0.2, 0.06, 0.07), M.frame, 0, RF, zF);
+      add(chassis, new THREE.BoxGeometry(trackF - WF - 0.16, 0.06, 0.07), M.frame, 0, RF, zF);
       add(chassis, cylX(0.025, 0.025, 0.1, 12), M.cast, 0, RF + 0.04, zF);
       for (const y of [0.2, 0.34]) T(V3(-0.3, y, zTail + 0.04), V3(0.3, y, zTail + 0.04), 0.017, M.black);
       for (const sx of [-1, 1]) { T(V3(sx * 0.3, 0.2, zTail + 0.04), V3(sx * 0.3, 0.34, zTail + 0.04), 0.017, M.black); T(V3(sx * 0.3, 0.27, zTail + 0.04), V3(sx * 0.2, 0.24, zTail - 0.1), 0.015, M.black); }
@@ -12904,7 +12976,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         T(V3(sx * hw, y0 + 0.1, zF + 0.3), V3(nx - sx * 0.05, y0 + 0.12, zF + 0.34), 0.012); T(V3(nx - sx * 0.05, y0 + 0.12, zF + 0.34), V3(nx - sx * 0.05, y0 + 0.12, zR - 0.32), 0.012);
       }
       for (const z of [zNose + 0.05, zF + 0.1, 0, zR + 0.05, zTail - 0.05]) { const w = z === zNose + 0.05 || z === zTail - 0.05 ? hw * 0.8 : hw; T(V3(-w, z === zNose + 0.05 || z === zTail - 0.05 ? y0 + 0.08 : y0, z), V3(w, z === zNose + 0.05 || z === zTail - 0.05 ? y0 + 0.08 : y0, z), 0.016); }
-      add(chassis, new THREE.BoxGeometry(trackF - 0.16, 0.05, 0.05), M.frame, 0, RF, zF);
+      add(chassis, new THREE.BoxGeometry(trackF - WF - 0.16, 0.05, 0.05), M.frame, 0, RF, zF);
       // front bumper (as wide as the hood) and the closed-loop rear bumper
       const bw = FX ? 0.28 : 0.34;
       T(V3(-bw, y0 + 0.12, zNose - 0.06), V3(bw, y0 + 0.12, zNose - 0.06), 0.017);
@@ -12913,6 +12985,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       for (const y of [y0 + 0.06, y0 + 0.2]) T(V3(-rb, y, zTail + 0.06), V3(rb, y, zTail + 0.06), 0.017);
       for (const sx of [-1, 1]) { T(V3(sx * rb, y0 + 0.06, zTail + 0.06), V3(sx * rb, y0 + 0.2, zTail + 0.06), 0.017); T(V3(sx * rb, y0 + 0.13, zTail + 0.06), V3(sx * hw * 0.8, y0 + 0.08, zTail - 0.05), 0.015); }
     }
+    // the front axle beam's ends: the kingpins, the chassis's (the spindles swing about them - afterWheels). On the steering
+    // wheel group they orbited the wheel's centre, several cm fore and aft off the beam's end, which hung in mid-air (and
+    // the record mower's beam ran on into its wide wheels' rims)
+    for (const sx of [-1, 1]) add(chassis, new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), M.frame, sx * (trackF / 2 - WF / 2 - 0.08), RF + 0.01, zF);
     // the cutting deck (blades out): a rounded housing hung under the middle, 2.5 in off the ground
     {
       const dw = BP ? 1.06 : FX ? 0.86 : 1.0, dl = BP ? 0.56 : FX ? 0.46 : 0.6, dz = BP ? -0.12 : FX ? -0.1 : -0.05;
@@ -13099,7 +13175,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         const N = Math.round(2 * Math.PI * c / 0.07);
         for (let k = 0; k < N; k++) {
           for (const side of [-1, 1]) {
-            const b = new THREE.BoxGeometry(h * 0.95, 0.02, 0.028); b.rotateY(-side * dir * 0.5); b.translate(side * h * 0.45, c + 0.008, 0);
+            const b = new THREE.BoxGeometry(h * 0.95, 0.04, 0.028); b.rotateY(-side * dir * 0.5); b.translate(side * h * 0.45, R - 0.02, 0);
             b.rotateX(k * 2 * Math.PI / N + (side > 0 ? Math.PI / N : 0)); list.push(b);
           }
         }
@@ -13114,7 +13190,11 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
     const stockKind = BP ? 'turf' : FX ? 'dirt' : 'slick';
     function rim(g, R, W, rimR) {
-      const barrel = new THREE.CylinderGeometry(rimR, rimR, W * 0.92, 28, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.rim, 0, 0, 0);
+      // (the barrel both sides, and a hub through it from the inboard bead to the face: single-sided, seen from inboard the
+      // wheel was see-through, and the rear axle stopped at the tyre's inner sidewall, short of anything)
+      const barrel = new THREE.CylinderGeometry(rimR, rimR, W * 0.92, 28, 1, true); barrel.rotateZ(Math.PI / 2);
+      add(g, barrel, M.rimD || (M.rimD = Object.assign(M.rim.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
+      add(g, cylX(0.032, 0.032, W * 0.74, 14), M.alu, -W * 0.09, 0, 0);
       const face = cylX(rimR, rimR, 0.01, 28); add(g, face, M.rim, W * 0.28, 0, 0);
       if (REC) for (let k = 0; k < 6; k++) { const s = add(g, new THREE.BoxGeometry(0.012, rimR * 1.6, 0.03), M.rim, W * 0.3, 0, 0); s.rotation.x = k * Math.PI / 3; }
       add(g, cylX(0.028, 0.034, 0.05, 14), BP ? M.rim : M.alu, W * 0.3 + 0.02, 0, 0);
@@ -13123,7 +13203,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     const geo = {};
     for (const front of [true, false]) {
       const R = front ? RF : RR, W = front ? WF : WR, rimR = BP ? (front ? 0.078 : 0.103) : FX ? (front ? 0.066 : 0.078) : 0.13;
-      geo[front] = { R, W, rimR, carc: carcass(R, W, rimR), trR: tread(R, W, stockKind, 1), trL: tread(R, W, stockKind, -1), barR: tread(R + 0.008, W, 'bar', 1), barL: tread(R + 0.008, W, 'bar', -1) };
+      // (the bar lugs: on their own carcass 2 cm down, the bars' tops on R - the physics' radius - and their feet sunk in the
+      // rubber. Built for a tyre 8 mm bigger over the stock carcass, they floated 6 mm off it and stood 2 cm proud of R, the
+      // wheels sinking into the ground)
+      geo[front] = { R, W, rimR, carc: carcass(R, W, rimR), trR: tread(R, W, stockKind, 1), trL: tread(R, W, stockKind, -1), carcBar: carcass(R - 0.014, W, rimR), barR: tread(R, W, 'bar', 1), barL: tread(R, W, 'bar', -1) };
     }
     const wheels = [];
     for (let i = 0; i < 4; i++) {
@@ -13133,23 +13216,32 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       rootG.add(corner);
       const flip = new THREE.Group(); if (left) flip.rotation.y = Math.PI; corner.add(flip);
       const spin = new THREE.Group(); flip.add(spin);
-      add(spin, G.carc, M.rubber, 0, 0, 0);
-      const stock = G.trR ? [add(spin, left ? G.trL : G.trR, M.rubber, 0, 0, 0)] : [];
-      const pkg = [add(spin, left ? G.barL : G.barR, M.rubber, 0, 0, 0)]; pkg[0].visible = false;
+      const stock = [add(spin, G.carc, M.rubber, 0, 0, 0)]; if (G.trR) stock.push(add(spin, left ? G.trL : G.trR, M.rubber, 0, 0, 0));
+      const pkg = [add(spin, G.carcBar, M.rubber, 0, 0, 0), add(spin, left ? G.barL : G.barR, M.rubber, 0, 0, 0)]; for (const m of pkg) m.visible = false;
       rim(spin, G.R, G.W, G.rimR);
       if (frontW) {
-        // spindle and kingpin (steer with the wheel, don't spin); discs on the FX and the record mower
-        add(flip, cylX(0.014, 0.014, 0.1, 8), M.chrome, -G.W / 2 - 0.04, 0, 0);
-        add(flip, new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), M.frame, -G.W / 2 - 0.08, 0.01, 0);
+        // discs on the FX and the record mower (steer with the wheel, don't spin); the spindle from the chassis's kingpin is
+        // placed every frame
         if (!BP) { add(flip, cylX(G.rimR * 0.8, G.rimR * 0.8, 0.005, 24), M.cast, -G.W / 2 + 0.02, 0, 0); add(flip, rbox(0.03, 0.05, 0.06, 0.008), M.red, -G.W / 2 + 0.02, G.rimR * 0.7, 0); }
       }
       wheels.push({ corner, flip, spin, left, front: frontW, side, stock, pkg });
     }
     // rear axle (solid) with its brake discs and the drive sprocket / transaxle
-    add(chassis, cylX(0.022, 0.022, trackR - WR, 16), M.alu, 0, RR, zR);
+    add(chassis, cylX(0.022, 0.022, trackR - WR * 0.8, 16), M.alu, 0, RR, zR);                 // (its ends in the hubs)
     if (BP) add(chassis, rbox(0.3, 0.18, 0.2, 0.03), M.cast, 0.02, RR + 0.02, zR - 0.04);
     else add(chassis, cylX(0.08, 0.08, 0.006, 28), M.cast, 0.12, RR, zR);
     for (const sx of [-1, 1]) add(chassis, cylX(BP ? 0.07 : 0.08, BP ? 0.07 : 0.08, 0.006, 24), M.cast, sx * (trackR / 2 - WR / 2 - 0.04), RR, zR);
+    // the spindles: from each kingpin into its wheel's hub, wherever the steering and the suspension put the wheel
+    const spindles = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8), M.chrome); m.castShadow = true; rootG.add(m); return { m, w: wheels[i], kp: toRoot(V3(wheels[i].side * (trackF / 2 - WF / 2 - 0.08), RF, zF)) }; });
+    const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    function afterWheels() {
+      for (const s of spindles) {
+        const c = s.w.corner; _b.set(-s.w.side * WF * 0.4, 0, 0).applyQuaternion(c.quaternion).add(c.position);
+        _a.subVectors(_b, s.kp); const len = _a.length();
+        s.m.position.addVectors(s.kp, _b).multiplyScalar(0.5); s.m.quaternion.setFromUnitVectors(_up, _a.multiplyScalar(1 / Math.max(len, 1e-6))); s.m.scale.set(0.014, len, 0.014);
+      }
+    }
+    afterWheels();
     // tie rods (static)
     for (const sx of [-1, 1]) tubeAB(model, V3(0, RF + 0.02, zF + 0.06), V3(sx * (trackF / 2 - WF / 2 - 0.08), RF + 0.02, zF + 0.05), 0.008, M.chrome, 6);
 
@@ -13185,7 +13277,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     return {
       root: rootG, model, exterior: model, interior: model, wheels, steerWheel, eye: toRoot(eye),
       exhaustTips: tips, materials: M, headlights: [], tailLens: [], mirrors: [],
-      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, variant: 'mower', cls: CLS,
+      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, afterWheels, variant: 'mower', cls: CLS,
     };
   }
 
@@ -13599,15 +13691,19 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       for (const sx of [-1, 1]) {
         add(body, new THREE.BoxGeometry(0.01, 0.012, 0.03), M.chrome, sx * 0.78, 0.9, -0.08);
       }
-      // sidepods behind the egg with their vents
+      // sidepods behind the egg with their vents (ending 6 cm ahead of the rear tyre: a metre long they ran 10 cm into it,
+      // the stripe too)
       for (const sx of [-1, 1]) {
-        add(body, rbox(0.26, 0.26, 1.0, 0.07), M.paint, sx * 0.72, 0.36, 0.5);
+        add(body, rbox(0.26, 0.26, 0.84, 0.07), M.paint, sx * 0.72, 0.36, 0.42);
         for (let k = 0; k < 5; k++) add(body, new THREE.BoxGeometry(0.012, 0.03, 0.55), M.black, sx * 0.852, 0.3 + k * 0.035, 0.52);
-        add(body, new THREE.BoxGeometry(0.01, 0.025, 0.9), M.sky, sx * 0.853, 0.47, 0.5);
+        add(body, new THREE.BoxGeometry(0.01, 0.025, 0.78), M.sky, sx * 0.853, 0.47, 0.44);
       }
       // the open frame behind: rails, a chromed small-block with its air cleaner, zoomie headers
       for (const sx of [-1, 1]) { tubeAB(body, V3(sx * 0.42, 0.3, 0.3), V3(sx * 0.42, 0.3, 1.75), 0.03, M.black); tubeAB(body, V3(sx * 0.42, 0.3, 1.2), V3(sx * 0.32, 0.72, 0.6), 0.022, M.black); }
       tubeAB(body, V3(-0.42, 0.3, 1.75), V3(0.42, 0.3, 1.75), 0.03, M.black);
+      // (the rear axle across the rails into the hubs, its diff on it: the frame's open, and the wheels stood 17 cm off it)
+      tubeAB(body, V3(-(trackR / 2 - 0.06), RR, zR), V3(trackR / 2 - 0.06, RR, zR), 0.04, M.black, 12);
+      add(body, new THREE.SphereGeometry(0.11, 16, 12), M.steel, 0, RR, zR);
       add(body, rbox(0.44, 0.32, 0.62, 0.05), M.steel, 0, 0.5, 0.95);
       for (const sx of [-1, 1]) add(body, rbox(0.12, 0.08, 0.56, 0.02), M.chrome, sx * 0.17, 0.72, 0.95, 0, 0, sx * 0.5);
       add(body, cylZ(0.05, 0.05, 0.1, 12), M.steel, 0, 0.72, 0.95);
@@ -13682,6 +13778,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         const tl = add(body, rbox(0.12, 0.08, 0.03, 0.01), M.tail, sx * 0.38, 0.62, 2.76); tl.castShadow = false;
       }
       tubeAB(body, V3(-0.45, 0.56, 2.72), V3(0.45, 0.56, 2.72), 0.03, M.black);
+      // (the axles under the rails out into the hubs, the diff on the rear: each wheel floated 25 cm off the frame)
+      for (const [z, tr, r] of [[zF, trackF, RF], [zR, trackR, RR]]) tubeAB(body, V3(-(tr / 2 - 0.06), r, z), V3(tr / 2 - 0.06, r, z), 0.04, M.black, 12);
+      add(body, new THREE.SphereGeometry(0.12, 16, 12), M.black, 0, RR, zR);
       spots(0.7, 0.6, -3.2);
       // driver's dash and wheel
       add(body, rbox(0.56, 0.1, 0.18, 0.03), M.black, 0, yF - 0.02, -1.38, -0.4, 0, 0);
@@ -13743,6 +13842,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
           P.tips.push(toRoot(b));
         }
       }
+      // (the front axle out of the body into the hubs: under the spats the front wheels stood 18 cm off it on nothing)
+      tubeAB(body, V3(-(trackF / 2 - 0.06), RF, zF), V3(trackF / 2 - 0.06, RF, zF), 0.04, M.black, 12);
       // the nose intake
       add(body, new THREE.CircleGeometry(0.22, 28), M.black, 0, 0.66, -4.33, 0, Math.PI, 0, false).scale.set(0.9, 1.25, 1);
       // tail fin
@@ -14151,7 +14252,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         tubeAB(body, V3(sx * 0.22, RF, zF), V3(sx * (trackF / 2 - 0.05), RF, zF), 0.02, M.steel);
         tubeAB(body, V3(sx * 0.2, RR, zR), V3(sx * (trackR / 2 - 0.05), RR, zR), 0.022, M.steel);
         add(body, arcGeo(zR, RR, 0.15, 0.162, 0.25, Math.PI - 0.1, 0.12), M.black, sx * trackR / 2 - 0.06, 0, 0);
-        tubeAB(body, V3(sx * (trackR / 2 - 0.05), RR + 0.1, zR + 0.05), V3(sx * 0.2, 0.3, zR + 0.05), 0.01, M.black);
+        // (the guard's stay ends in the guard's inner edge - it ended inside the tyre's outline, into its sidewall)
+        tubeAB(body, V3(sx * (trackR / 2 - 0.055), RR + 0.112, zR + 0.11), V3(sx * 0.2, 0.3, zR + 0.05), 0.01, M.black);
         const ox = sx * 0.74, oz = 0.06;
         tubeAB(body, V3(sx * 0.19, 0.2, oz - 0.08), V3(ox, 0.18, oz), 0.017, M.steel);
         tubeAB(body, V3(sx * 0.19, 0.2, oz + 0.1), V3(ox, 0.18, oz), 0.013, M.steel);
@@ -14230,7 +14332,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // The faceted wedge, as in the game: a knife-edge prow, the long diagonal crease from the front corner up to the
       // tail, a flat roof. Right side (the left mirrors it): A prow top (centre), Bc front-bottom corner, C shoulder,
       // E tail top, F tail bottom. All of it black glass (from outside, black as a phone screen)
-      const A = [0, 0.62, -2.44], Bc = [0.66, 0.24, -1.95], Cs = [0.6, 1.22, 0.3], E = [0.66, 1.08, 2.36], F = [0.78, 0.3, 2.28];
+      // (the front corner at 0.75, out past the front tyres: at 0.66 their outer shoulders came 2 cm out through the side
+      // facets standing still and 11 cm at lock - now clear at rest, 4 cm at full lock, inside the body's 0.8 half-width)
+      const A = [0, 0.62, -2.44], Bc = [0.75, 0.24, -1.95], Cs = [0.6, 1.22, 0.3], E = [0.66, 1.08, 2.36], F = [0.78, 0.3, 2.28];
       const mir = (p) => [-p[0], p[1], p[2]];
       const v = [A, Bc, Cs, E, F, mir(Bc), mir(Cs), mir(E), mir(F)];   // 0 A, 1-4 right, 5-8 left
       const Fc = [[0, 5, 1],                     // the front face under the prow
@@ -14957,10 +15061,17 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // the front cowl, over the front wheels
       add(body, loft([{ z: zF - 0.47, w: 0.3, yb: 0.3 - low, yt: 0.5 - low * 0.5, n: 3 }, { z: zF - 0.4, w: 0.46, yb: 0.26 - low, yt: 0.62 - low * 0.5, n: 3.2 },
         { z: zF - 0.26, w: 0.6, yb: Math.max(0.4, wyF - 0.08), yt: 0.72 - low * 0.5, n: 3.5 }, { z: zF - 0.08, w: 0.64, yb: wyF, yt: 0.77 - low * 0.5, n: 4 },
-        { z: zF + 0.2, w: 0.64, yb: wyF, yt: 0.84 - low * 0.5, n: 4 }, { z: zF + 0.27, w: 0.6, yb: 0.32 - low, yt: 0.86 - low * 0.5, n: 4 }], { seg: 36 }), M.paint, 0, 0, 0);
+        { z: zF + 0.2, w: 0.64, yb: wyF, yt: 0.84 - low * 0.5, n: 4 }, { z: zF + 0.27, w: 0.6, yb: Math.max(0.32 - low, 2 * RF - 0.15), yt: 0.86 - low * 0.5, n: 4 }], { seg: 36 }), M.paint, 0, 0, 0);
+      // (the trailing lip no lower than the tyre lets it: on the bigger wheels it came down through the tyres' rear tops)
       add(body, rbox(0.9, 0.1, 0.1, 0.04), M.black, 0, 0.3 - low, zF - 0.47);          // bumper
+      // (the front beam into the hubs and its transverse leaf on it, inboard of the tyres: under the cowl the front wheels
+      // were held by nothing)
+      tubeAB(body, V3(-(trackF / 2 - 0.05), RF, zF), V3(trackF / 2 - 0.05, RF, zF), 0.025, M.black, 10);
+      add(body, rbox(trackF - WF - 0.2, 0.03, 0.06, 0.01), M.black, 0, RF + 0.05, zF);
       // the dash, floorboard, seat pod, seat, the rear body over the back wheels
-      const zD = zF + 0.28, zS1 = REC ? zR - 0.45 : JET ? zR - 0.72 : zR - 0.25, zS0 = zS1 - 0.58;
+      // (the seat pod's back 2 cm clear of the rear tyre, as on the standard cart - the LSV's and Hot Rod's bigger tyres ran
+      // 3 and 1.5 cm into its back corners)
+      const zD = zF + 0.28, zS1 = REC ? zR - 0.45 : JET ? zR - 0.72 : zR - Math.max(0.25, RR + 0.02), zS0 = zS1 - 0.58;
       add(body, rbox(1.12, 0.14, 0.1, 0.03), M.black, 0, 0.8 - low * 0.5, zD);
       add(body, rbox(1.02, 0.05, zS0 - zD, 0.02), M.mat, 0, 0.3 - low, (zD + zS0) / 2);
       add(body, rbox(1.12, 0.32, zS1 - zS0, 0.05), M.paint, 0, 0.46 - low, (zS0 + zS1) / 2);
@@ -15485,7 +15596,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // the picture's pixels -> model (z, y): its wheels' centres 925 px apart for the 2.94 m wheelbase, the ground at 830
       const K = L / 925, Q = (x, y) => new THREE.Vector2((x - 827.5) * K, (830 - y) * K);
       const Qs = (pts) => pts.map(([x, y]) => Q(x, y));
-      const SIX_FRONT = [[800, 315], [660, 325], [540, 370], [455, 450], [410, 540], [400, 620], [412, 700], [450, 755], [520, 788], [650, 800], [790, 790], [880, 755], [940, 690], [962, 600], [955, 530]];
+      // (round the front wheel its edge an arch 140 px / 0.445 m out from the hub, like the eyebrow's and the nose's: it ran
+      // 0.15 m behind the hub, and the steered tyre's back edge cut through the 6 and the canopy behind it)
+      const SIX_FRONT = [[800, 315], [660, 325], [540, 370], [455, 450], [410, 540], [464, 621], [500, 684], [503, 744], [520, 788], [650, 800], [790, 790], [880, 755], [940, 690], [962, 600], [955, 530]];
       const start = (x, y) => { const s = new THREE.Shape(), q = Q(x, y); s.moveTo(q.x, q.y); return s; };
       const lines = (s, pts) => { for (const q of Qs(pts)) s.lineTo(q.x, q.y); return s; };
       // the 6: the hook's top from its tip, round the front and the bowl's bottom, up its back and over its top to the
@@ -15604,12 +15717,13 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         // the side fairing: a long cigar between the wheels at hub height, pointed at the front, rounded off at the back
         const secs = [];
         for (let i = 0; i <= 20; i++) {
-          const u = i / 20, z = -1.42 + 2.87 * u, r = 0.13 * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.14)), 0.6) * (u > 0.9 ? Math.sqrt(Math.max(0.04, 1 - ((u - 0.9) / 0.1) ** 2)) : 1);
+          const u = i / 20, z = -1.46 + 2.91 * u, r = 0.13 * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.14)), 0.6) * (u > 0.9 ? Math.sqrt(Math.max(0.04, 1 - ((u - 0.9) / 0.1) ** 2)) : 1);
           secs.push({ z, xc: sx * 0.6, w: r + 0.004, yb: 0.47 - r, yt: 0.47 + r, n: 2 });
         }
         add(body, loft(secs, { seg: 24 }), M.paint, 0, 0, 0);
-        // the curved fairing behind each front wheel, from the side fairing's nose up round the back of the tyre
-        add(body, arcGeo(zF, RF, 0.52, 0.56, -0.38, 1.45, 0.2), M.paint, sx > 0 ? 0.63 : -0.83, 0, 0);
+        // the curved fairing behind each front wheel, from the side fairing's nose up round the back of the tyre (its foot
+        // at hub height on the cigar's nose, its inner edge in at the body: it hung 20 cm under the nose, 15 cm off the body)
+        add(body, arcGeo(zF, RF, 0.52, 0.56, 0, 1.45, 0.2), M.paint, sx > 0 ? 0.5 : -0.7, 0, 0);
         // the V12's exhaust stubs: a row of short pipes out of each side of the bonnet, raked back
         for (let k = 0; k < 6; k++) {
           const z = -3.1 + k * 0.22, q = onSkin(sx, z, 0.76), dir = q.n.clone().add(V3(0, 0.1, 0.6)).normalize();
@@ -15619,6 +15733,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         // the tail fins: two tall ones side by side, their tops rounded
         add(body, profile([[2.25, 0.88], [2.42, 1.48], [2.53, 1.57], [3.1, 1.57], [3.23, 1.49], [3.3, 0.74], [2.25, 0.78]], 0.1, 0.03), M.paint, sx * 0.27, 0, 0);
       }
+      // (the axles, through the body into the hubs: the wheels stood 16-19 cm out from the cigar with nothing to them)
+      for (const [z, tr, r] of [[zF, trackF, RF], [zR, trackR, RR]]) tubeAB(body, V3(-(tr / 2 - 0.06), r, z), V3(tr / 2 - 0.06, r, z), 0.035, M.steel, 12);
       // a Union flag on each side of the nose, laid on the skin
       { const flag = canvasTex(256, 128, (gx, w, h) => {
           gx.fillStyle = '#012169'; gx.fillRect(0, 0, w, h);
@@ -15693,12 +15809,14 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       const sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
       // ---- the body: cross-sections from the cowl to the tail (the coupe's round-shouldered, tumbled-in sides)
       const Wz = tbl([[ZC, 0.62], [-0.38, 0.66], [-0.2, 0.69], [0.6, 0.71], [1.4, 0.7], [1.9, 0.67], [2.15, 0.6], [2.27, 0.5], [ZT, 0.36]]);
-      const yBz = tbl([[ZC, 0.36], [1.6, 0.36], [2.0, 0.4], [2.25, 0.48], [ZT, 0.56]]);
+      // (the underside raised in an arch over the rear tyres, a tub for them: with none the body's side and floor ran through
+      // the inner 16 cm of each - over the arch the shoulder kept where it was, the side only 0.1 deep there)
+      const yB0 = tbl([[ZC, 0.36], [1.6, 0.36], [2.0, 0.4], [2.25, 0.48], [ZT, 0.56]]), yBz = archY(yB0, [zR], RR, RR + 0.05);
       const ySh = tbl([[ZC, 0.96], [-0.3, 0.99], [0.6, 1.0], [1.3, 0.99], [1.9, 0.9], [2.2, 0.76], [ZT, 0.66]]);
       const yTop = tbl([[ZC, 1.0], [-0.42, 1.03], [-0.4, 1.06], [ZWT, 1.35], [-0.2, 1.375], [0.3, 1.385], [ZB, 1.355], [0.85, 1.27], [1.05, 1.13], [ZD, 1.06], [1.6, 1.0], [1.95, 0.9], [2.2, 0.76], [ZT, 0.66]]);
       const Wtz = tbl([[ZC, 0.5], [ZWT, 0.56], [0.3, 0.58], [ZB, 0.56], [ZD, 0.52], [ZT, 0.3]]);
       const section = (z) => {
-        const W = Wz(z), yb = yBz(z), ysh = Math.max(ySh(z), yb + 0.15), yt = Math.max(yTop(z), ysh + 0.02), Wb = W - 0.035, wt = Math.min(Wtz(z), Wb - 0.02);
+        const W = Wz(z), yb = yBz(z), ysh = Math.max(ySh(z), yB0(z) + 0.15, yb + 0.1), yt = Math.max(yTop(z), ysh + 0.02), Wb = W - 0.035, wt = Math.min(Wtz(z), Wb - 0.02);
         const P = [[0, yb], [W * 0.6, yb], [W - 0.06, yb + 0.005], [W - 0.02, yb + 0.03]];
         for (let k = 1; k <= 5; k++) { const t = k / 5; P.push([W - 0.02 * (1 - t) + 0.025 * Math.sin(Math.PI * t), yb + 0.03 + (ysh - yb - 0.03) * t]); }
         P.push([W - 0.012, ysh + 0.012], [Wb, ysh + 0.03]);
@@ -15707,7 +15825,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         return P;
       };
       // (the glass: the windshield, the door window, the quarter window; a small back window on the slope)
-      const ST = stationsOf(ZC, ZT, 0.05, [-0.42, -0.4, ZWT, -0.3, -0.26, 0.45, 0.52, 0.8, ZB, 0.92, 1.02]);
+      const ST = stationsOf(ZC, ZT, 0.05, [-0.42, -0.4, ZWT, -0.3, -0.26, 0.45, 0.52, 0.8, ZB, 0.92, 1.02, zR - RR - 0.05, zR + RR + 0.05]);
       const g = carBody({
         stations: ST, section, capMat: 0,
         mat: (b, z) => {
@@ -15753,6 +15871,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // the shocks; the grille shell over the axle (red, its chrome bars, the radiator behind it) and the hose to the engine
       for (const sx of [-1, 1]) tubeAB(body, V3(sx * 0.38, 0.36, zF - 0.25), V3(sx * 0.42, 0.36, zR + 0.75), 0.04, M.black, 8);
       for (const zz of [zF - 0.2, -0.6, 0.6]) tubeAB(body, V3(-0.38, 0.36, zz), V3(0.38, 0.36, zz), 0.03, M.black, 8);
+      // (the rear axle into the hubs and its diff, under the tubs - seen now the body's no longer down round the tyres)
+      tubeAB(body, V3(-(trackR / 2 - 0.06), RR, zR), V3(trackR / 2 - 0.06, RR, zR), 0.045, M.chrome, 12);
+      add(body, new THREE.SphereGeometry(0.13, 18, 12), M.polish, 0, RR, zR);
       tubeAB(body, V3(-0.62, RF - 0.04, zF), V3(0.62, RF - 0.04, zF), 0.03, M.chrome, 12);
       for (const sx of [-1, 1]) {
         tubeAB(body, V3(sx * 0.6, RF - 0.04, zF), V3(sx * 0.62, RF + 0.04, zF), 0.03, M.chrome, 10);
@@ -15815,7 +15936,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       add(eg, rbox(0.42, 0.012, 0.62, 0.004), M.alu, 0, 1.256, 0);
       // ---- the firewall (red, the cowl's front), the seat, the dash and the wheel, the driver in a helmet
       add(body, rbox(1.2, 0.6, 0.03, 0.02), M.paint, 0, 0.68, ZC + 0.01);
-      add(body, rbox(1.2, 0.04, 2.0, 0.01), M.trimIn, 0, 0.4, 0.5);
+      add(body, rbox(1.2, 0.04, 1.45, 0.01), M.trimIn, 0, 0.4, 0.225);          // (the floor to the tubs: on to 1.5 it ran through the tyres)
       add(body, rbox(1.1, 0.14, 0.5, 0.05), M.trimIn, 0, 0.5, 0.45);
       add(body, rbox(1.1, 0.6, 0.12, 0.05), M.trimIn, 0, 0.8, 0.72, 0.18, 0, 0);
       add(body, rbox(1.2, 0.16, 0.2, 0.04), M.paint, 0, 0.94, -0.36);
@@ -16568,7 +16689,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         const bz = fz * 0.235;
         add(body, rbox(0.17, 0.026, 0.03, 0.008), M.rcPlast, 0, 0.075, bz);
         const sk = add(body, rbox(0.11, 0.005, 0.05, 0.002), M.rcPlast, 0, 0.062, fz * 0.214); sk.rotation.x = -fz * 0.5;     // (the skid plate, angled up into the bumper)
-        add(body, rbox(0.15, 0.09, 0.008, 0.004), M.rcPlast, 0, 0.115, fz * 0.142);       // shock tower
+        add(body, rbox(0.15, 0.09, 0.008, 0.004), M.rcPlast, 0, 0.115, (fz < 0 ? zF : zR) + fz * 0.008);       // shock tower (just outboard of the axle line: the upper arms pivot on its inner face, the shocks bolt to its outer - at 0.142 both were in mid-air)
         add(body, rbox(0.04, 0.035, 0.05, 0.006), M.rcBlack, 0, 0.078, fz * 0.17);         // diff case
       }
       for (const sx of [-1, 1]) { add(body, rbox(0.022, 0.016, 0.01, 0.004), M.rcPlast, sx * 0.05, 0.08, -0.252); add(body, new THREE.CircleGeometry(0.006, 16), M.led, sx * 0.05, 0.08, -0.258, 0, Math.PI, 0, false); }
@@ -16592,7 +16713,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
           i, sx, z0, fz,
           lo: mk(0.006, 1, M.rcPlast), up: mk(0.004, 1, M.rcPlast), dog: mk(0.0035, 1, M.steel),
           shBody: mk(0.0075, 1, M.rcShock), shRod: mk(0.0022, 1, M.chrome), spring: new THREE.Group(),
-          top: V3(sx * 0.068, 0.153, z0 + fz * 0.022),
+          top: V3(sx * 0.068, 0.153, z0 + fz * 0.02),
         };
         // (the spring: a helix along its own y, scaled to the shock's length)
         const hp = []; for (let k = 0; k <= 96; k++) { const a = k / 96 * Math.PI * 2 * 9; hp.push(V3(Math.cos(a) * 0.0105, k / 96, Math.sin(a) * 0.0105)); }
@@ -16607,10 +16728,12 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         for (const s of susp) {
           const c = wheels[s.i].corner.position; _hp.set(c.x, c.y + cgH, c.z - zOff);             // the hub, in model space
           const inX = s.sx * 0.05, hubIn = V3(_hp.x - s.sx * 0.03, _hp.y, _hp.z);
-          place(s.lo, V3(inX, 0.058, s.z0), V3(hubIn.x, hubIn.y - 0.018, hubIn.z));
+          const loA = V3(inX, 0.058, s.z0), loB = V3(hubIn.x, hubIn.y - 0.018, hubIn.z);
+          place(s.lo, loA, loB);
           place(s.up, V3(s.sx * 0.045, 0.1, s.z0), V3(hubIn.x, hubIn.y + 0.016, hubIn.z));
           place(s.dog, V3(s.sx * 0.02, 0.078, s.z0 + s.fz * 0.005), hubIn);
-          const low = V3(hubIn.x - s.sx * 0.012, hubIn.y - 0.014, hubIn.z + s.fz * 0.012);
+          // (the shock's lower eye on the lower arm's side, 80% out along it - it rides with the arm, not 4 mm off it)
+          const low = loA.clone().lerp(loB, 0.8); low.z += s.fz * 0.009;
           const mid = s.top.clone().lerp(low, 0.45);
           place(s.shBody, s.top, mid); place(s.shRod, mid, low); placeS(s.spring, s.top.clone().lerp(low, 0.06), low.clone().lerp(s.top, 0.12));
         }
@@ -16918,8 +17041,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         add(body, rbox(1.12, 0.55, 0.04, 0.03), M.dBlack, 0, 1.15, ZB + 0.08);
         for (let k = 0; k < 6; k++) add(body, new THREE.BoxGeometry(1.0, 0.025, 0.02), M.chrome, 0, 0.95 + k * 0.08, ZB + 0.055, 0, 0, 0, false);
         for (const sx of [-1, 1]) {
-          // (the fender: a black shell over the front wheel, the round lamps on its nose)
-          const fd = new THREE.CylinderGeometry(0.66, 0.66, 0.42, 24, 1, true, -Math.PI / 2, Math.PI); fd.rotateZ(Math.PI / 2);
+          // (the fender: a black shell over the front wheel, the round lamps on its nose; the half from theta 0 is the top
+          // half once it's turned - from -90 deg it covered the wheel's back half and ran 12 cm into the ground under the axle)
+          const fd = new THREE.CylinderGeometry(0.66, 0.66, 0.42, 24, 1, true, 0, Math.PI); fd.rotateZ(Math.PI / 2);
           add(body, fd, M.dBlack, sx * 1.0, RF + 0.02, zF);
           add(body, new THREE.BoxGeometry(0.42, 0.06, 0.62), M.dBlack, sx * 1.0, 0.95, zF - 0.85);
           add(body, new THREE.BoxGeometry(0.42, 0.06, 0.5), M.dBlack, sx * 1.0, 0.95, zF + 0.6);
@@ -17617,7 +17741,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         // the big brakes behind the spokes: a drilled-look disc turning with the wheel, the caliper fixed at its trailing top
         add(spin, cylX(0.19, 0.19, 0.03, 40), M.steel, -0.02, 0, 0);
         add(spin, cylX(0.1, 0.1, 0.034, 24), M.black, -0.02, 0, 0);
-        const ph = left ? Math.PI - 0.8 : 0.8, cal = add(flip, rbox(0.06, 0.17, 0.09, 0.02), M.caliper || (M.caliper = new THREE.MeshStandardMaterial({ color: 0xc01818, roughness: 0.4 })), 0.005, 0.15 * Math.sin(ph), 0.15 * Math.cos(ph));
+        // (the caliper astride the disc, behind the dished spokes: 2.5 cm further out, the spokes swept through its face)
+        const ph = left ? Math.PI - 0.8 : 0.8, cal = add(flip, rbox(0.06, 0.17, 0.09, 0.02), M.caliper || (M.caliper = new THREE.MeshStandardMaterial({ color: 0xc01818, roughness: 0.4 })), -0.02, 0.15 * Math.sin(ph), 0.15 * Math.cos(ph));
         cal.rotation.x = -ph;
       }
       wheels.push({ corner, flip, spin, left, front: frontW, side, stock, pkg });
@@ -18326,7 +18451,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       const tex = shoeTex(), tm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0.5, side: THREE.DoubleSide });
       add(corner, beltGeo(hl, RW), tm, 0, 0, 0);
       // (the frame inside the belt, its side plates, the sprockets' hubs and a run of rollers along the bottom)
-      add(corner, stadium(hl, RW - 0.36, BW - 0.3), M.dark, 0, 0, 0);
+      // (the frame out to the belt's inner skin: smaller, a slit ran the length of the unit top and bottom you could see through)
+      add(corner, stadium(hl, RW - BT - 0.01, BW - 0.3), M.dark, 0, 0, 0);
       for (const sx of [-1, 1]) add(corner, stadium(hl + 0.2, RW - 0.5, 0.12), M.rusty, sx * (BW / 2 + 0.07), 0, 0);
       const hubs = [];
       for (const zz of [-hl, hl]) for (const sx of [-1, 1]) {
@@ -18335,7 +18461,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; add(hg, cylX(0.09, 0.09, 0.22, 8), M.dark, 0, Math.cos(a) * 0.5, Math.sin(a) * 0.5); }
       }
       for (let zz = -hl + 1.4; zz < hl - 1.2; zz += 1.6) for (const sx of [-1, 1]) add(corner, cylX(0.32, 0.32, 0.1, 14), M.steel, sx * (BW / 2 + 0.15), -RW + 0.75, zz);
-      units.push({ tex, hubs, travel: 0, prev: null, i, left });
+      // (the yoke it hangs and steers from: a post up each side, outboard of the belt, from the side plates to the belly -
+      // drawn each frame to the belly as the unit rides up and down; without it the units floated under the hull)
+      const posts = [-1, 1].map((sx) => add(corner, new THREE.BoxGeometry(0.3, 1, 0.7).translate(0, 0.5, 0), M.dark, sx * (BW / 2 + 0.2), 0.2, 0));
+      units.push({ tex, hubs, posts, travel: 0, prev: null, i, left });
       wheels.push({ corner, flip, spin, left, front, side, stock: [], pkg: [] });
     }
     const steerG = new THREE.Group(); body.add(steerG);
@@ -18348,7 +18477,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         if (u.prev !== null) { let d = a - u.prev; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; u.travel += d * RW; }
         u.prev = a;
         u.tex.offset.x = -u.travel / PITCH;
-        for (const h of u.hubs) h.rotation.x = -u.travel / 0.75;
+        // (the sprockets turn as the belt's inner skin they drive - not as 0.75 m wheels rolling on it)
+        for (const h of u.hubs) h.rotation.x = -u.travel / (RW - BT);
+        // (the belly is 3.6 m up the model)
+        for (const p of u.posts) p.scale.y = Math.max(0.05, 3.6 - cgH - w.corner.position.y - 0.2);
       }
     }
     function setPaint(name) { const c = PAINTS[name]; if (c === undefined) return; M.hull.color.setHex(c); M.plate.color.setHex(c); }
@@ -18537,12 +18669,14 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       const strip = add(body, rbox(0.14, 0.022, 0.03, 0.008), M.tail, xc, 0.5, 1.265, 0, 0, 0, false); strip.rotation.x = -0.5;
       add(body, rbox(0.012, 0.03, 0.05, 0.004), M.tail, xc + sx * 0.1, 0.44, 1.2, 0, 0, 0, false);      // side reflector
     }
-    // the rear fender over the tyre, the tail light and the plate
+    // the rear fender over the tyre, the tail light and the plate (drawn for the stock wheelbase's axle and stretched back
+    // with a longer swingarm - the turbo's 0.225 m: left where they were, its tyre stuck out through the fender's tail and the plate)
+    const fz = (z) => z + (zR - 0.8125) * clamp((z - 0.46) / 0.39, 0, 1);
     add(body, loft([{ z: 0.46, w: 0.12, yb: 0.62, yt: 0.7, n: 3 }, { z: 0.62, w: 0.14, yb: 0.66, yt: 0.76, n: 3 }, { z: 0.85, w: 0.145, yb: 0.68, yt: 0.78, n: 3 }, { z: 1.05, w: 0.14, yb: 0.64, yt: 0.75, n: 3 },
-      { z: 1.22, w: 0.13, yb: 0.54, yt: 0.68, n: 3 }, { z: 1.32, w: 0.11, yb: 0.44, yt: 0.58, n: 3 }, { z: 1.35, w: 0.09, yb: 0.4, yt: 0.5, n: 3 }]), M.paint, 0, 0, 0);
-    add(body, rbox(0.14, 0.035, 0.03, 0.01), M.tail, 0, 0.6, 1.285, -0.6, 0, 0, false);
-    add(body, rbox(0.19, 0.1, 0.008, 0.004), M.black, 0, 0.44, 1.36, -0.15, 0, 0);                        // plate bracket
-    add(body, rbox(0.17, 0.085, 0.004, 0.003), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.5 }), 0, 0.44, 1.365, -0.15, 0, 0);
+      { z: 1.22, w: 0.13, yb: 0.54, yt: 0.68, n: 3 }, { z: 1.32, w: 0.11, yb: 0.44, yt: 0.58, n: 3 }, { z: 1.35, w: 0.09, yb: 0.4, yt: 0.5, n: 3 }].map((q) => Object.assign(q, { z: fz(q.z) }))), M.paint, 0, 0, 0);
+    add(body, rbox(0.14, 0.035, 0.03, 0.01), M.tail, 0, 0.6, fz(1.285), -0.6, 0, 0, false);
+    add(body, rbox(0.19, 0.1, 0.008, 0.004), M.black, 0, 0.44, fz(1.36), -0.15, 0, 0);                        // plate bracket
+    add(body, rbox(0.17, 0.085, 0.004, 0.003), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.5 }), 0, 0.44, fz(1.365), -0.15, 0, 0);
 
     // ---------------------------------------------------------------- the front end: turns about the steering head
     const RAKE = 26 * Math.PI / 180, head = V3(0, 0.99, zF + 0.34);
@@ -18620,27 +18754,34 @@ registerProcessor('hellcat-synth', HellcatProcessor);
 
     // ---------------------------------------------------------------- the wheels: one tyre drawn at each axle
     // (on the left wheel of each pair; the right ones are the physics' twins, nothing drawn)
-    // (the dual-sport knobbies - the off-road package: a slimmer carcass under rows of square knobs, three across the
-    // crown and four down the shoulders in turn, standing out to the road tyre's size. Merged into one mesh)
-    function knobbyGeo(R, W) {
-      const Rc = R - W * 0.42, r = W * 0.4, kh = 0.013, N = Math.round(2 * Math.PI * R / 0.048), pos = [], nrm = [];
+    // (the dual-sport knobbies - the off-road package: a slimmer carcass on the rim under rows of square knobs, three
+    // across the crown and four down the shoulders in turn, their tops out at the road tyre's size - the physics' radius,
+    // standing proud of it they sank into the road - and their feet sunk in the carcass. Merged into one mesh)
+    function knobbyGeo(R, W, rimR) {
+      const kh = 0.013, Ro = R - kh * 1.5, Rc = (Ro + rimR) / 2, a = W * 0.4, b = (Ro - rimR) / 2, N = Math.round(2 * Math.PI * R / 0.048), pos = [], nrm = [];
       for (let k = 0; k < N; k++) for (const ph of (k & 1 ? [-1.12, -0.38, 0.38, 1.12] : [-0.76, 0, 0.76])) {
-        const b = new THREE.BoxGeometry(W * 0.17, kh * 2, 0.026).toNonIndexed();
-        b.rotateZ(-ph); b.translate((r + kh * 0.5) * Math.sin(ph), Rc + (r + kh * 0.5) * Math.cos(ph), 0); b.rotateX(k * 2 * Math.PI / N);
-        pos.push(...b.attributes.position.array); nrm.push(...b.attributes.normal.array);
+        // (each square to the carcass's oval section where it sits)
+        const bx = new THREE.BoxGeometry(W * 0.17, kh * 2, 0.026).toNonIndexed(), nx = Math.sin(ph) / a, ny = Math.cos(ph) / b, nn = Math.hypot(nx, ny);
+        bx.rotateZ(-Math.atan2(nx, ny)); bx.translate(a * Math.sin(ph) + kh * 0.5 * nx / nn, Rc + b * Math.cos(ph) + kh * 0.5 * ny / nn, 0); bx.rotateX(k * 2 * Math.PI / N);
+        pos.push(...bx.attributes.position.array); nrm.push(...bx.attributes.normal.array);
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-      const carc = new THREE.TorusGeometry(Rc, r, 14, 40); carc.rotateY(Math.PI / 2);
+      const carc = new THREE.TorusGeometry(Rc, b, 14, 40); carc.rotateY(Math.PI / 2); carc.scale(a / b, 1, 1);
       return [carc, g];
     }
     function wheelGeo(g, R, W, rimR, front) {
-      const tyre = new THREE.TorusGeometry(R - W * 0.42, W * 0.46, 14, 40); tyre.rotateY(Math.PI / 2);
-      const stock = [add(g, tyre, M.rubber, 0, 0, 0)], pkg = knobbyGeo(R, W).map((k) => { const m = add(g, k, M.rubber, 0, 0, 0); m.visible = false; return m; });
-      add(g, new THREE.CylinderGeometry(rimR, rimR, W * 0.7, 32, 1, true).rotateZ(Math.PI / 2), M.black, 0, 0, 0);
-      // a black cast wheel, many thin spokes with their edges machined
+      // (the tyre from the rim's bead out to the tread at the physics' radius, an oval section W wide: a round one about
+      // the middle stood proud of the radius, swallowed the rim and ran the spokes into rubber - the 18 in rear looked a
+      // 13 in on a balloon tyre)
+      const tyre = new THREE.TorusGeometry((R + rimR) / 2, (R - rimR) / 2, 14, 40); tyre.rotateY(Math.PI / 2); tyre.scale(W / (R - rimR), 1, 1);
+      const stock = [add(g, tyre, M.rubber, 0, 0, 0)], pkg = knobbyGeo(R, W, rimR).map((k) => { const m = add(g, k, M.rubber, 0, 0, 0); m.visible = false; return m; });
+      // (the rim's barrel both sides - open and single-sided its far side vanished through the spokes - and its flanges)
+      add(g, new THREE.CylinderGeometry(rimR, rimR, W * 0.7, 32, 1, true).rotateZ(Math.PI / 2), M.blackD || (M.blackD = Object.assign(M.black.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
+      for (const sx of [-1, 1]) add(g, new THREE.TorusGeometry(rimR + 0.005, 0.007, 6, 40).rotateY(Math.PI / 2), M.black, sx * W * 0.35, 0, 0);
+      // a black cast wheel, many thin spokes with their edges machined, out to the rim
       const n = front ? 10 : 8;
       for (let k = 0; k < n; k++) {
-        const s = add(g, new THREE.BoxGeometry(0.02, rimR * 0.95, 0.022), M.black, 0, 0, 0); s.geometry.translate(0, rimR * 0.48, 0); s.rotation.x = k * 2 * Math.PI / n;
+        const s = add(g, new THREE.BoxGeometry(0.02, rimR * 0.9, 0.022), M.black, 0, 0, 0); s.geometry.translate(0, rimR * 0.55, 0); s.rotation.x = k * 2 * Math.PI / n;
         const e = add(g, new THREE.BoxGeometry(0.022, rimR * 0.85, 0.006), M.alu, 0.002, 0, 0); e.geometry.translate(0, rimR * 0.5, 0.012); e.rotation.x = k * 2 * Math.PI / n;
       }
       add(g, cylX(0.05, 0.05, 0.1, 16), M.alu, 0, 0, 0);
@@ -18712,15 +18853,21 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
 
     // ---------------------------------------------------------------- per frame
-    const _q = new THREE.Quaternion();
+    const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), AX = at(0, axle.y, axle.z);
     function afterWheels() {
-      // the front end turns about the raked steering head with the front wheel
-      _q.setFromAxisAngle(axis, wheels[0].corner.rotation.y);
+      // the front end turns about the raked steering head with the front wheel - and the wheel with it, about the same
+      // axis (turned about the vertical, the fork legs cut into the tyre with the bars turned). Turned th about the head
+      // a wheel points atan(tan th * cos RAKE) across the road: turned that much further, it points where the physics has it
+      _q.setFromAxisAngle(axis, Math.atan(Math.tan(wheels[0].corner.rotation.y) / Math.cos(RAKE)));
       front.quaternion.copy(_q);
       // (the wheels' travel from where the model was drawn: up the fork, and the swingarm swings)
       const dF = wheels[0].corner.position.y - (RF - cgH), dR = wheels[2].corner.position.y - (RR - cgH);
       slide.position.set(0, dF, dF * Math.tan(RAKE));
       swing.rotation.x = -(Math.asin(clamp((RR - pivot.y + dR) / swLen, -1, 1)) - swAng);
+      // (the front hub drawn where the fork's ends have it: back along the rake with the travel - straight up it left the
+      // fork ends behind and dropped the fender into the tyre - and swung about the head, not its own centre)
+      _a.copy(AX).add(_b.set(0, dF, dF * Math.tan(RAKE))); _b.copy(_a).applyQuaternion(_q).sub(_a); _b.z += dF * Math.tan(RAKE);
+      for (const w of [wheels[0], wheels[1]]) { w.corner.quaternion.copy(_q); w.corner.position.add(_b); }
     }
     function setRider(speed) { const down = Math.abs(speed) < 1.2; legsRide.visible = !down; legsDown.visible = down; }
     function setPaint(name) { const c = PAINTS[name]; if (c !== undefined) M.paint.color.setHex(c); }
@@ -18736,7 +18883,10 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       exhaustTips: tips, materials: M, headlights: spots, tailLens: [], mirrors: [],
       setPaint, setLights, setInteriorVisible,
       // (the off-road package's dual-sport knobbies - ccKnob - in place of the touring tyres)
-      setTires(front, rear) { for (const w of wheels) { const on = (w.front ? front : rear) === 'ccKnob'; for (const m of w.stock) m.visible = !on; for (const m of w.pkg) m.visible = on; } }, setTransmission: noop, drawCluster, drawScreen: noop, setChute: noop,
+      // (each wheel drawn at its tyre's own radius, as the physics runs it: the turbo's race slick, 0.315 m, on the stock
+      // bagger's 0.33 m hub height sank into the road drawn at 0.33)
+      setTires(front, rear) { const T = (root.HCVehicle && root.HCVehicle.TIRES) || {};
+        for (const w of wheels) { const n = w.front ? front : rear, on = n === 'ccKnob', r0 = w.front ? RF : RR; for (const m of w.stock) m.visible = !on; for (const m of w.pkg) m.visible = on; w.spin.scale.setScalar(((T[n] && T[n].radius) || r0) / r0); } }, setTransmission: noop, drawCluster, drawScreen: noop, setChute: noop,
       afterWheels, setRider, variant: 'bike', cls: VER,
     };
   }
@@ -18907,9 +19057,12 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
     const dyn = new THREE.Group(); rootG.add(dyn);
     // ends: V3 in model space (chassis) or { w: i, o: V3 } (off wheel i's hub) or { w: [i, j], t, o } (along an axle)
+    // or { arm: [end, end], t, o } (along a link, e.g. a shock's foot on an A-arm)
     function mkRod(mat, r) { const m = new THREE.Mesh(tubeUnit, mat); m.userData.r = r; m.castShadow = true; dyn.add(m); return m; }
     function link(mat, r, A, B) { const m = mkRod(mat, r); rods.push({ m, A, B }); return m; }
+    const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3();
     function endPos(e, out) {
+      if (e.arm) { endPos(e.arm[0], _p1); endPos(e.arm[1], _p2); return out.copy(_p1).lerp(_p2, e.t).add(e.o); }
       if (e.isVector3) return out.copy(e).add(V3(0, -cgH, zOff));
       if (Array.isArray(e.w)) { const a = wheels[e.w[0]].corner.position, b = wheels[e.w[1]].corner.position; return out.copy(a).lerp(b, e.t).add(e.o); }
       return out.copy(wheels[e.w].corner.position).add(e.o);
@@ -19170,24 +19323,27 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         eye = V3(-0.42, d.head.y - 0.01, d.head.z - 0.08);
       }
       // wheels: 39 in desert tyres (interlocking blocks) on black 17 in beadlocks with red rings
+      // (every tread's tops on the physics' rolling radius, the carcass sunk by the tread's depth under them - built on
+      // top of it the blocks, paddles and ribs stood 1.5-3.5 cm proud and the tyres sank into the ground)
       const TW = 0.343, rimR = 0.216;
-      const tyG = carcass(RF, TW, rimR), trG = blocks(RF, TW, 30, [[0, 0.3, 0.55, 0], [0.3, 0.28, 0.5, 0.5], [-0.3, 0.28, 0.5, 0.5], [0.47, 0.12, 0.45, 0], [-0.47, 0.12, 0.45, 0]], 0.022, 1);
+      const tyG = carcass(RF - 0.018, TW, rimR), trG = blocks(RF - 0.018, TW, 30, [[0, 0.3, 0.55, 0], [0.3, 0.28, 0.5, 0.5], [-0.3, 0.28, 0.5, 0.5], [0.47, 0.12, 0.45, 0], [-0.47, 0.12, 0.45, 0]], 0.022, 1);
       // (the sand tyres: a smooth carcass with 16 rubber paddles across it on the back, three ribs round the fronts)
-      const PW = 0.38, tyP = carcass(RR, PW, rimR);
-      const padT = []; for (let k = 0; k < 16; k++) { const b = new THREE.BoxGeometry(PW * 0.92, 0.04, 0.03); b.translate(0, RR + 0.016, 0); b.rotateX(k * Math.PI * 2 / 16); padT.push(b); }
-      const padTG = mergeGeos(padT), tyRib = carcass(RF, 0.3, rimR);
-      const ribT = []; for (const ox of [-0.32, 0, 0.32]) { const t = new THREE.TorusGeometry(RF + 0.004, 0.013, 6, 56); t.rotateY(Math.PI / 2); t.translate(ox * 0.3, 0, 0); ribT.push(t); }
+      const PW = 0.38, tyP = carcass(RR - 0.034, PW, rimR);
+      const padT = []; for (let k = 0; k < 16; k++) { const b = new THREE.BoxGeometry(PW * 0.92, 0.04, 0.03); b.translate(0, RR - 0.02, 0); b.rotateX(k * Math.PI * 2 / 16); padT.push(b); }
+      const padTG = mergeGeos(padT), tyRib = carcass(RF - 0.017, 0.3, rimR);
+      const ribT = []; for (const ox of [-0.32, 0, 0.32]) { const t = new THREE.TorusGeometry(RF - 0.013, 0.013, 6, 56); t.rotateY(Math.PI / 2); t.translate(ox * 0.3, 0, 0); ribT.push(t); }
       const ribTG = mergeGeos(ribT);
       // (the 40 in mud-terrains: 13 mm taller, big open lugs two across and staggered, shoulder lugs out over the
       // sidewalls, deep voids between)
-      const RM = RF + 0.013, tyM = carcass(RM - 0.022, TW, rimR), trM = blocks(RM - 0.022, TW, 18, [[-0.25, 0.4, 0.5, 0], [0.25, 0.4, 0.5, 0.5], [-0.49, 0.16, 0.42, 0.5], [0.49, 0.16, 0.42, 0]], 0.04, 1);
+      const RM = RF + 0.013, tyM = carcass(RM - 0.036, TW, rimR), trM = blocks(RM - 0.036, TW, 18, [[-0.25, 0.4, 0.5, 0], [0.25, 0.4, 0.5, 0.5], [-0.49, 0.16, 0.42, 0.5], [0.49, 0.16, 0.42, 0]], 0.04, 1);
       makeWheels((w, R) => {
         w.stock.push(add(w.spin, tyG, M.rubber, 0, 0, 0), add(w.spin, trG, M.rubber, 0, 0, 0));
         if (w.front) w.pkg.push(add(w.spin, tyRib, M.rubber, 0, 0, 0), add(w.spin, ribTG, M.rubber, 0, 0, 0));
         else w.pkg.push(add(w.spin, tyP, M.rubber, 0, 0, 0), add(w.spin, padTG, M.rubber, 0, 0, 0));
         w.knob.push(add(w.spin, tyM, M.rubber, 0, 0, 0), add(w.spin, trM, M.rubber, 0, 0, 0));
         for (const m of w.pkg.concat(w.knob)) m.visible = false;
-        add(w.spin, cylX(rimR, rimR, TW * 0.85, 40, true), M.black, 0, 0, 0);
+        // (the barrel both sides: single-sided its inside vanished seen from inboard, a window through the hollow tyre)
+        add(w.spin, cylX(rimR, rimR, TW * 0.85, 40, true), M.blackD || (M.blackD = Object.assign(M.black.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
         add(w.spin, cylX(rimR * 0.98, rimR * 0.98, 0.02, 40), M.gloss, TW * 0.3, 0, 0);
         const ring = new THREE.TorusGeometry(rimR - 0.01, 0.022, 10, 48); ring.rotateY(Math.PI / 2); add(w.spin, ring, M.red, TW * 0.36, 0, 0);
         for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; add(w.spin, cylX(0.008, 0.008, 0.02, 6), M.chrome, TW * 0.38, Math.cos(a) * (rimR - 0.01), Math.sin(a) * (rimR - 0.01), 0, 0, 0, false); }
@@ -19203,10 +19359,13 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         link(M.chassis, 0.03, V3(sx * 0.42, 0.8, zF + 0.28), { w: i, o: V3(-sx * 0.1, -0.12, 0) });
         link(M.chassis, 0.025, V3(sx * 0.5, 1.12, zF - 0.2), { w: i, o: V3(-sx * 0.12, 0.16, 0) });
         link(M.chassis, 0.025, V3(sx * 0.5, 1.12, zF + 0.2), { w: i, o: V3(-sx * 0.12, 0.16, 0) });
-        shock(V3(sx * 0.6, 1.38, zF - 0.08), { w: i, o: V3(-sx * 0.36, -0.08, -0.08) }, M.red, true, 0.04);
-        shock(V3(sx * 0.6, 1.38, zF + 0.1), { w: i, o: V3(-sx * 0.3, -0.08, 0.1) }, M.polish, false, 0.032);
+        // (the shocks down onto the lower arm - hung off the hub they ended 10-15 cm under it, in the air)
+        const arm = [V3(sx * 0.42, 0.8, zF), { w: i, o: V3(-sx * 0.1, -0.12, 0) }];
+        shock(V3(sx * 0.6, 1.38, zF - 0.08), { arm, t: 0.55, o: V3(0, 0.03, -0.08) }, M.red, true, 0.04);
+        shock(V3(sx * 0.6, 1.38, zF + 0.1), { arm, t: 0.65, o: V3(0, 0.03, 0.1) }, M.polish, false, 0.032);
       }
-      { const ax = new THREE.Group(); dyn.add(ax); add(ax, cylX(0.07, 0.07, 2 * HXR - 0.3, 18), M.black, 0, 0, 0); add(ax, new THREE.SphereGeometry(0.17, 20, 14), M.black, 0.1, -0.02, 0).scale.set(0.8, 1, 1);
+      // (the housing out to the hubs' discs - it stopped short, in the wheel's barrel)
+      { const ax = new THREE.Group(); dyn.add(ax); add(ax, cylX(0.07, 0.07, 2 * HXR - 0.06, 18), M.black, 0, 0, 0); add(ax, new THREE.SphereGeometry(0.17, 20, 14), M.black, 0.1, -0.02, 0).scale.set(0.8, 1, 1);
         rearAxle = ax;
         for (const sx of [-1, 1]) {
           link(M.chassis, 0.03, V3(sx * 0.42, 0.78, zR - 1.25), { w: [2, 3], t: sx < 0 ? 0.3 : 0.7, o: V3(0, -0.1, 0) });
@@ -19329,26 +19488,30 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // sand fronts in the off-road package
       const fW = 0.145, rW = 0.235;
       const rim = (g, R, W, rimR) => {
-        add(g, cylX(rimR, rimR, W * 0.85, 36, true), M.polish, 0, 0, 0);
+        // (the barrel both sides: single-sided its inside vanished, seen from inboard and between the spokes)
+        add(g, cylX(rimR, rimR, W * 0.85, 36, true), M.polishD || (M.polishD = Object.assign(M.polish.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
         add(g, cylX(rimR * 0.35, rimR * 0.4, 0.05, 24), M.polish, W * 0.28, 0, 0);
         for (let k = 0; k < 5; k++) { const sp = add(g, rbox(0.03, rimR * 0.95, 0.06, 0.012), M.polish, W * 0.26, 0, 0); sp.rotation.x = k * 2 * Math.PI / 5; sp.geometry.translate(0, rimR * 0.48, 0); }
         add(g, cylX(rimR * 0.97, rimR * 0.97, 0.01, 36), M.black, -W * 0.1, 0, 0);
         const lip = new THREE.TorusGeometry(rimR, 0.01, 8, 40); lip.rotateY(Math.PI / 2); add(g, lip, M.polish, W * 0.42, 0, 0);
       };
-      const tyF = carcass(RF, fW, 0.19), trF = blocks(RF, fW, 60, [[0, 0.16, 0.8, 0], [0.3, 0.16, 0.8, 0], [-0.3, 0.16, 0.8, 0]], 0.008, 0);
-      const tyR = carcass(RR, rW, 0.19), trR = blocks(RR, rW, 40, [[0.2, 0.3, 0.55, 0], [-0.2, 0.3, 0.55, 0.5], [0.44, 0.14, 0.5, 0.25], [-0.44, 0.14, 0.5, 0.75]], 0.01, 1);
+      // (the treads' tops on the physics' rolling radius, the carcass sunk under them by the tread's depth - the rib
+      // fronts drew the stock front's 0.335 m carcass on a 0.3 m tyre and sank ~5 cm)
+      const tyF = carcass(RF - 0.004, fW, 0.19), trF = blocks(RF - 0.004, fW, 60, [[0, 0.16, 0.8, 0], [0.3, 0.16, 0.8, 0], [-0.3, 0.16, 0.8, 0]], 0.008, 0);
+      const tyR = carcass(RR - 0.006, rW, 0.19), trR = blocks(RR - 0.006, rW, 40, [[0.2, 0.3, 0.55, 0], [-0.2, 0.3, 0.55, 0.5], [0.44, 0.14, 0.5, 0.25], [-0.44, 0.14, 0.5, 0.75]], 0.01, 1);
       // (the package: rear paddles - a smooth carcass with rubber paddles across it - and ribbed sand fronts)
-      const pRR = 0.381, pW = 0.28, tyP = carcass(pRR, pW, 0.19);
-      const pad = []; for (let k = 0; k < 14; k++) { const b = new THREE.BoxGeometry(pW * 0.9, 0.03, 0.022); b.translate(0, pRR + 0.012, 0); b.rotateX(k * Math.PI * 2 / 14); pad.push(b); }
+      const pRR = 0.381, pW = 0.28, tyP = carcass(pRR - 0.024, pW, 0.19);
+      const pad = []; for (let k = 0; k < 14; k++) { const b = new THREE.BoxGeometry(pW * 0.9, 0.03, 0.022); b.translate(0, pRR - 0.015, 0); b.rotateX(k * Math.PI * 2 / 14); pad.push(b); }
       const padG = mergeGeos(pad);
-      const ribF = []; for (const ox of [-0.33, 0, 0.33]) { const t = new THREE.TorusGeometry(RF + 0.004, 0.009, 6, 48); t.rotateY(Math.PI / 2); t.translate(ox * fW, 0, 0); ribF.push(t); }
+      const rbR = 0.3, rbW = 0.15, tyRb = carcass(rbR - 0.01, rbW, 0.19);                     // 24x6-12
+      const ribF = []; for (const ox of [-0.33, 0, 0.33]) { const t = new THREE.TorusGeometry(rbR - 0.009, 0.009, 6, 48); t.rotateY(Math.PI / 2); t.translate(ox * rbW, 0, 0); ribF.push(t); }
       const ribG = mergeGeos(ribF);
       // (the other package: off-road knobbies, 27x8.50-15 / 31x10.50R15 - big staggered blocks, shoulder lugs down the sides)
       const kF = 0.2, kRR = 0.39, kR = 0.267;
-      const tyKF = carcass(0.327, kF, 0.19), trKF = blocks(0.327, kF, 26, [[0.22, 0.34, 0.5, 0], [-0.22, 0.34, 0.5, 0.5], [0.47, 0.12, 0.45, 0.25], [-0.47, 0.12, 0.45, 0.75]], 0.018, 1);
+      const tyKF = carcass(0.331, kF, 0.19), trKF = blocks(0.331, kF, 26, [[0.22, 0.34, 0.5, 0], [-0.22, 0.34, 0.5, 0.5], [0.47, 0.12, 0.45, 0.25], [-0.47, 0.12, 0.45, 0.75]], 0.018, 1);
       const tyKR = carcass(kRR - 0.018, kR, 0.19), trKR = blocks(kRR - 0.018, kR, 28, [[0.22, 0.34, 0.5, 0], [-0.22, 0.34, 0.5, 0.5], [0.47, 0.12, 0.45, 0.25], [-0.47, 0.12, 0.45, 0.75]], 0.022, 1);
       makeWheels((w, R) => {
-        if (w.front) { w.stock.push(add(w.spin, tyF, M.rubber, 0, 0, 0), add(w.spin, trF, M.rubber, 0, 0, 0)); w.pkg.push(add(w.spin, tyF, M.rubber, 0, 0, 0), add(w.spin, ribG, M.rubber, 0, 0, 0)); rim(w.spin, R, fW, 0.19);
+        if (w.front) { w.stock.push(add(w.spin, tyF, M.rubber, 0, 0, 0), add(w.spin, trF, M.rubber, 0, 0, 0)); w.pkg.push(add(w.spin, tyRb, M.rubber, 0, 0, 0), add(w.spin, ribG, M.rubber, 0, 0, 0)); rim(w.spin, R, fW, 0.19);
           w.knob.push(add(w.spin, tyKF, M.rubber, 0, 0, 0), add(w.spin, trKF, M.rubber, 0, 0, 0)); }
         else { w.stock.push(add(w.spin, tyR, M.rubber, 0, 0, 0), add(w.spin, trR, M.rubber, 0, 0, 0)); w.pkg.push(add(w.spin, tyP, M.rubber, 0, 0, 0), add(w.spin, padG, M.rubber, 0, 0, 0)); rim(w.spin, R, rW, 0.19);
           w.knob.push(add(w.spin, tyKR, M.rubber, 0, 0, 0), add(w.spin, trKR, M.rubber, 0, 0, 0)); }
@@ -19362,14 +19525,15 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       for (const sx of [-1, 1]) tubeAB(model, V3(sx * 0.42, 0.4, bz), V3(sx * 0.42, 0.84, bz + 0.02), 0.028, M.black);
       for (const i of [0, 1]) {
         const sx = i === 0 ? -1 : 1;
-        link(M.black, 0.022, V3(sx * 0.48, 0.5, bz), { w: i, o: V3(-sx * 0.09, 0.07, 0) });
-        link(M.black, 0.022, V3(sx * 0.48, 0.4, bz), { w: i, o: V3(-sx * 0.09, -0.06, 0) });
+        // (the arms, the rear trailing arms and the axle shafts all end on the drum's inner face - they stopped 3-6 cm short)
+        link(M.black, 0.022, V3(sx * 0.48, 0.5, bz), { w: i, o: V3(-sx * 0.06, 0.07, 0) });
+        link(M.black, 0.022, V3(sx * 0.48, 0.4, bz), { w: i, o: V3(-sx * 0.06, -0.06, 0) });
         shock(V3(sx * 0.42, 0.84, bz + 0.02), { w: i, o: V3(-sx * 0.14, -0.02, -0.08) }, M.yellow, true, 0.026);
       }
       for (const i of [2, 3]) {
         const sx = i === 2 ? -1 : 1;
-        link(M.black, 0.03, V3(sx * 0.52, 0.34, 0.55), { w: i, o: V3(-sx * 0.12, -0.02, 0) });
-        link(M.black, 0.022, V3(sx * 0.16, 0.38, zR), { w: i, o: V3(-sx * 0.1, 0, 0) });
+        link(M.black, 0.03, V3(sx * 0.52, 0.34, 0.55), { w: i, o: V3(-sx * 0.06, -0.02, 0) });
+        link(M.black, 0.022, V3(sx * 0.16, 0.38, zR), { w: i, o: V3(-sx * 0.06, 0, 0) });
         shock(V3(sx * 0.42, 0.92, 0.92), { w: i, o: V3(-sx * 0.16, 0.02, -0.12) }, LS ? M.red : M.yellow, true, 0.028);
       }
       // the lamps' beams
@@ -19802,7 +19966,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
     const rimR = 0.127;
     function rim(g, W) {
-      add(g, cylX(rimR, rimR, W * 0.84, 32, true), M.rimDark, 0, 0, 0);
+      // (the barrel both sides: single-sided, seen from inboard the wheel was see-through, the axle running into nothing)
+      add(g, cylX(rimR, rimR, W * 0.84, 32, true), M.rimDarkD || (M.rimDarkD = Object.assign(M.rimDark.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
       const fx = W * 0.3;
       add(g, cylX(rimR * 0.95, rimR * 0.95, 0.008, 32), M.rimDark, fx - 0.03, 0, 0);
       // eight split spokes from the hub to the rim
@@ -19821,10 +19986,12 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     const tyR = carcass(RR - 0.016, WRr, rimR), trR = TURBO ? null : knob(RR, WRr, 20);
     const slickR = TURBO ? carcass(RR, WRr, rimR) : null;
     // (the package: sand paddles on the back, ribbed fronts)
-    const tyP = carcass(RR - 0.004, 0.28, rimR);
-    const pad = []; for (let k = 0; k < 10; k++) { const b = new THREE.BoxGeometry(0.26, 0.026, 0.018); b.translate(0, RR + 0.008, 0); b.rotateX(k * Math.PI * 2 / 10); pad.push(b); }
+    // (the paddles' tips on RR - the physics' radius - their feet sunk in the carcass under them, down its shoulders too:
+    // they stood 2 cm proud of it, the rear wheels sinking into the ground, and floated 3 mm off the carcass)
+    const tyP = carcass(RR - 0.022, 0.28, rimR);
+    const pad = []; for (let k = 0; k < 10; k++) { const b = new THREE.BoxGeometry(0.26, 0.032, 0.018); b.translate(0, RR - 0.016, 0); b.rotateX(k * Math.PI * 2 / 10); pad.push(b); }
     const padG = mergeGeos(pad);
-    const ribF = []; for (const ox of [-0.3, 0, 0.3]) { const t = new THREE.TorusGeometry(RF - 0.004, 0.008, 6, 40); t.rotateY(Math.PI / 2); t.translate(ox * WF, 0, 0); ribF.push(t); }
+    const ribF = []; for (const ox of [-0.3, 0, 0.3]) { const t = new THREE.TorusGeometry(RF - 0.008, 0.008, 6, 40); t.rotateY(Math.PI / 2); t.translate(ox * WF, 0, 0); ribF.push(t); }
     const ribG = mergeGeos(ribF), tyRib = carcass(RF - 0.004, WF, rimR);
     const wheels = [];
     for (let i = 0; i < 4; i++) {
@@ -19861,7 +20028,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     // back: the swingarm from its pivot to the axle, the axle tube, one shock in the middle, the chain on the left
     const piv = V3(0, 0.33, fz(0.62));
     for (const sx of [-1, 1]) link(M.frame, 0.024, V3(sx * 0.12, piv.y, piv.z), { w: [2, 3], t: 0.5, o: V3(sx * 0.13, 0.0, -0.02) });
-    link(M.frame, 0.03, { w: 2, o: V3(0.06, 0, 0) }, { w: 3, o: V3(-0.06, 0, 0) });
+    link(M.frame, 0.03, { w: 2, o: V3(-(WRr * 0.3 - 0.03), 0, 0) }, { w: 3, o: V3(WRr * 0.3 - 0.03, 0, 0) });   // (out to the hub faces)
     shock(V3(0, 0.68, fz(0.78)), { w: [2, 3], t: 0.5, o: V3(0, 0.07, -0.22) }, true, 0.024);
     link(M.black, 0.012, V3(-0.18, 0.4, fz(0.42)), { w: 2, o: V3(0.11, 0.06, 0) });
     link(M.black, 0.012, V3(-0.18, 0.32, fz(0.42)), { w: 2, o: V3(0.11, -0.06, 0) });
@@ -20092,13 +20259,14 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     // at the middle of the physics' four, turning with them; the cranks and pedals on the hub (the pedals kept level)
     const hub = new THREE.Group(); dyn.add(hub);
     const spin = new THREE.Group(); hub.add(spin);
-    const W = 0.054, rimR = R - 0.04, tyreStock = [], tyreKnob = [];
+    const W = 0.054, rimR = R - W, tyreStock = [], tyreKnob = [];   // (the rim at the tyre's bead: further out it sat buried in the tyre, the spokes running into rubber)
     { const tyre = new THREE.TorusGeometry(R - W * 0.5, W * 0.5, 14, 64); tyre.rotateY(Math.PI / 2); tyreStock.push(add(spin, tyre, M.rubber, 0, 0, 0));
       // (a block tread round the crown)
       const N = 72; for (let k = 0; k < N; k++) for (const ox of (k & 1 ? [-0.012, 0.012] : [0])) { const b = add(spin, new THREE.BoxGeometry(0.012, 0.005, 0.014), M.rubber, ox, 0, 0, 0, 0, 0, false); b.geometry.translate(0, R - 0.002, 0); b.rotation.x = k * 2 * Math.PI / N; tyreStock.push(b); }
       // (the off-road package: a mountain-unicycle knobby - a carcass under tall square knobs, three across the crown and
-      // four down the shoulders in turn, one merged mesh; shown in place of the street tyre by setTires)
-      { const kh = 0.009, r = W * 0.5, Rc = R - kh * 0.6 - r, NK = Math.round(2 * Math.PI * R / 0.032), pos = [], nrm = [];
+      // four down the shoulders in turn, one merged mesh; shown in place of the street tyre by setTires. The knob tops on
+      // the physics' radius, their feet sunk in the carcass)
+      { const kh = 0.009, r = W * 0.5, Rc = R - kh * 1.4 - r, NK = Math.round(2 * Math.PI * R / 0.032), pos = [], nrm = [];
         for (let k = 0; k < NK; k++) for (const ph of (k & 1 ? [-1.15, -0.4, 0.4, 1.15] : [-0.78, 0, 0.78])) {
           const b = new THREE.BoxGeometry(W * 0.2, kh * 2, 0.017).toNonIndexed();
           b.rotateZ(-ph); b.translate((r + kh * 0.4) * Math.sin(ph), Rc + (r + kh * 0.4) * Math.cos(ph), 0); b.rotateX(k * 2 * Math.PI / NK);
@@ -20107,7 +20275,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
         const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); kg.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
         const carc = new THREE.TorusGeometry(Rc, r, 14, 64); carc.rotateY(Math.PI / 2);
         for (const g of [carc, kg]) { const m = add(spin, g, M.rubber, 0, 0, 0); m.visible = false; tyreKnob.push(m); } }
-      const rim = new THREE.TorusGeometry(rimR, 0.008, 6, 64); rim.rotateY(Math.PI / 2); rim.scale(2.2, 1, 1); add(spin, rim, M.rim, 0, 0, 0);
+      const rim = new THREE.TorusGeometry(rimR, 0.009, 6, 64); rim.rotateY(Math.PI / 2); rim.scale(2.2, 1, 1); add(spin, rim, M.rim, 0, 0, 0);
       add(spin, cylX(0.022, 0.022, 0.1, 16), M.alu, 0, 0, 0);
       for (const sx of [-1, 1]) add(spin, cylX(0.032, 0.032, 0.005, 20), M.alu, sx * 0.035, 0, 0);
       // 36 spokes, laced from the two hub flanges to the rim, crossing

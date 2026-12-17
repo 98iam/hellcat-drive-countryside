@@ -769,8 +769,21 @@
         add(ext, disc(0.001, fR, 0.003), M.paintPlain, 0, 0, 0, 0, 0, 0, false);      // the door, flush with the panel
       }
     }
-    // underbody (hides the inside from low angles)
-    add(ext, new THREE.BoxGeometry(1.7, 0.02, 4.7), M.black, 0, 0.2, 0.05, 0, 0, 0, false);
+    // underbody (hides the inside from low angles), kept out of the wheels: in one piece it ran through all four, a fixed
+    // black plate behind the spokes and into each tyre's inner sidewall. Narrowed to the wheel-well walls through the arches
+    M.blackD = M.blackD || Object.assign(M.black.clone(), { side: THREE.DoubleSide });
+    const aF = AXLE - ARCH_R, aR = AXLE + ARCH_R, WELL_F = 0.44, WELL_R = 0.6;
+    for (const [z0, z1, w] of [[-2.3, -aR, 1.7], [-aR, -aF, WELL_F * 2], [-aF, aF, 1.7], [aF, aR, WELL_R * 2], [aR, 2.4, 1.7]])
+      add(ext, new THREE.BoxGeometry(w, 0.02, z1 - z0), M.black, 0, 0.2, (z0 + z1) / 2, 0, 0, 0, false);
+    // wheel-well walls: the arch only lifts the body's bottom line, so each axle sat in an open tunnel across the car and a
+    // side view saw the scenery beyond through the gap round the tyre. Front ones inboard of the inner tyre at full lock
+    // (KO2s too, 0.458), rear ones of the widest rear's inner face (0.644); the top tucks 1 cm up into the body
+    {
+      const r = ARCH_R + 0.01, a0 = Math.asin((AXLE_Y - 0.2) / r);
+      const s = new THREE.Shape(); s.moveTo(-r * Math.cos(a0), 0.2); s.absarc(0, AXLE_Y, r, Math.PI + a0, -a0, true); s.closePath();
+      const wellG = new THREE.ShapeGeometry(s, 24); wellG.rotateY(Math.PI / 2);
+      for (const sx of [-1, 1]) for (const zc of [-AXLE, AXLE]) add(ext, wellG, M.blackD, sx * (zc < 0 ? WELL_F : WELL_R), 0, zc, 0, 0, 0, false);
+    }
 
     // ---------------- Drag Pak livery: centre stripe with tracers, side billboards, windshield banner
     let chute = null;
@@ -943,10 +956,11 @@
     // 20" P Zero / Nitto (Hellcat), 17" ET Street R rears and 18" skinny fronts (Demon 170)
     const tireGeos = { street: tireGeo(0.275, 0.254, 0.364), drag: tireGeo(0.315, 0.254, 0.364), etstreet: tireGeo(0.315, 0.216, 0.373), skinny: tireGeo(0.245, 0.2286, 0.363),
       etdragpro: tireGeo(0.245, 0.1905, 0.381), runner: tireGeo(0.105, 0.2159, 0.349), etdrag: tireGeo(0.3, 0.1905, 0.3747),
-      offroad: tireGeo(0.285, 0.254, 0.398) };       // KO2 carcass; the 13 mm tread blocks are a separate mesh on top
+      offroad: tireGeo(0.285, 0.254, 0.387) };       // KO2 carcass; the 13 mm tread blocks are a separate mesh on top, their tops at the physics' 0.4
     const tireMats = {};
     for (const k of Object.keys(tireGeos)) tireMats[k] = new THREE.MeshStandardMaterial({ map: k === 'offroad' ? koTex() : tireTex(k), roughness: 0.89 });
     const RIM_R = { street: 0.254, drag: 0.254, etstreet: 0.216, skinny: 0.2286, etdragpro: 0.1905, runner: 0.2159, etdrag: 0.1905, offroad: 0.254 };
+    const TIRE_W = { street: 0.275, drag: 0.315, etstreet: 0.315, skinny: 0.245, etdragpro: 0.245, runner: 0.105, etdrag: 0.3, offroad: 0.285 };
     // KO2 tread: staggered centre blocks, big shoulder blocks, and alternating long / short lugs that wrap onto the sidewall
     function koLugGeo(R, hw) {
       const parts = [], N = 40, dep = 0.013, half = Math.PI / N;
@@ -964,7 +978,7 @@
       }
       return mergeGeos(THREE, parts);
     }
-    const koLugs = koLugGeo(0.411, 0.1425);
+    const koLugs = koLugGeo(0.4, 0.1425);
     // Drag Pak wheels: polished Weld 17x4.5 fronts, 15x10 double-beadlock rears (outer face = +X)
     function buildDragRim(g, frontW) {
       const R = frontW ? 0.212 : 0.188, W2 = frontW ? 0.055 : 0.125;
@@ -993,10 +1007,10 @@
       add(g, hub, M.polish, cx + 0.005, 0, 0);
       const lug = new THREE.CylinderGeometry(0.009, 0.009, 0.025, 6); lug.rotateZ(Math.PI / 2);
       for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 + 0.3; add(g, lug, M.chrome, cx + 0.03, Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0, 0, 0, false); }
-      // (the dark back across the inboard end, facing inboard: facing out, it was culled seen from inside the car and the
-      // runner was see-through behind its spokes)
+      // (the dark back across the inboard end, drawn both sides: single-sided, whichever way it faced the wheel was
+      // see-through behind its spokes from the other side)
       const back = new THREE.CircleGeometry(R - 0.004, 32); back.rotateY(-Math.PI / 2);
-      add(g, back, M.black, -W2 + 0.02, 0, 0, 0, 0, 0, false);
+      add(g, back, M.blackD || (M.blackD = Object.assign(M.black.clone(), { side: THREE.DoubleSide })), -W2 + 0.02, 0, 0, 0, 0, 0, false);
     }
     // split five-spoke rim face
     const spokeShape = new THREE.Shape();
@@ -1091,8 +1105,10 @@
         w.tire.material = tireMats[t];
         w.lugs.visible = t === 'offroad';
         if (w.dragRim) { w.dragRim.visible = t !== 'offroad'; w.stdRim.visible = t === 'offroad'; }
-        const sc = RIM_R[t] / 0.254;
-        w.stdRim.scale.set(1, sc, sc);
+        // (the rim to the tyre's width too: a fixed 0.24 m on the 315s left its lip 2 cm inside the outer bead and the
+        // barrel short of the inner one, slits into the open tyre section that showed daylight at an angle)
+        const sc = RIM_R[t] / 0.254, wx = Math.max(0.85, (TIRE_W[t] - 0.035) / 0.24);
+        w.stdRim.scale.set(wx, sc, sc);
       }
     }
 
@@ -1103,7 +1119,9 @@
     M.alcantara.color.setHex(0x2a2a2d);
     const cabinLight = new THREE.PointLight(0xfff1e2, 1.6, 2.8, 1.2); cabinLight.position.set(-0.15, 1.3, 0.3); intr.add(cabinLight);
     // floor & tunnel
-    add(intr, new THREE.BoxGeometry(1.64, 0.03, 2.5), M.carpet, 0, 0.27, 0.35, 0, 0, 0, false);
+    // (narrowed to the wheel wells past the rear arch's leading edge: full width, its corners ran through the rear wheels)
+    add(intr, new THREE.BoxGeometry(1.64, 0.03, aF + 0.9), M.carpet, 0, 0.27, (aF - 0.9) / 2, 0, 0, 0, false);
+    add(intr, new THREE.BoxGeometry(WELL_R * 2, 0.03, 1.6 - aF), M.carpet, 0, 0.27, (aF + 1.6) / 2, 0, 0, 0, false);
     add(intr, new THREE.BoxGeometry(0.26, 0.2, 2.2), M.carpet, 0, 0.37, 0.25, 0, 0, 0, false);
     // dashboard: extruded side profile across the full width
     const dashS = new THREE.Shape();

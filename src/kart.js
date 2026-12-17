@@ -103,8 +103,11 @@
       // main rails: narrow at the front axle, out round the seat, back to the rear axle bearings
       T(V3(sx * 0.2, y0, zNose + 0.12), V3(sx * 0.27, y0, zF - 0.02)); T(V3(sx * 0.27, y0, zF - 0.02), V3(sx * 0.33, y0, -0.1));
       T(V3(sx * 0.33, y0, -0.1), V3(sx * 0.36, y0, zR - 0.02)); T(V3(sx * 0.36, y0, zR - 0.02), V3(sx * 0.28, y0 + 0.02, zTail - 0.05));
-      // front stub axles' mounts (C-brackets) and the nerf bar tubes out to the sidepods
-      T(V3(sx * 0.27, y0, zF), V3(sx * (trackF / 2 - 0.1), RF - 0.01, zF), 0.017);
+      // front stub axles' mounts (C-brackets), ending in the kingpins, and the nerf bar tubes out to the sidepods
+      T(V3(sx * 0.27, y0, zF), V3(sx * (trackF / 2 - 0.13), RF - 0.01, zF), 0.017);
+      // (the kingpin is the chassis's - the C-bracket holds it, the spindle swings about it. On the steering wheel group it
+      // orbited the wheel's centre, swinging several cm fore and aft off the bracket's end, which hung in mid-air)
+      add(chassis, new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), M.frame, sx * (trackF / 2 - 0.13), RF + 0.01, zF);
       T(V3(sx * 0.33, y0, -0.35), V3(sx * 0.62, y0 + 0.03, -0.3)); T(V3(sx * 0.62, y0 + 0.03, -0.3), V3(sx * 0.62, y0 + 0.03, 0.25));
       T(V3(sx * 0.62, y0 + 0.03, 0.25), V3(sx * 0.36, y0, 0.3));
       // seat stays up to the seat's upper edge
@@ -301,7 +304,11 @@
     }
     const knobF = knobby(0.152, 0.127), knobR = knobby(0.165, 0.165);
     function rim(g, w) {
-      const barrel = new THREE.CylinderGeometry(0.066, 0.066, w * 0.95, 28, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.mag, 0, 0, 0);
+      // (the barrel both sides, and a hub through it from the inboard bead to the face: single-sided, seen from inboard the
+      // wheel was see-through, and the rear axle - and the front spindle - ran into nothing)
+      const barrel = new THREE.CylinderGeometry(0.066, 0.066, w * 0.95, 28, 1, true); barrel.rotateZ(Math.PI / 2);
+      add(g, barrel, M.magD || (M.magD = Object.assign(M.mag.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
+      add(g, cylX(0.03, 0.03, w * 0.75, 12), M.alu, -w * 0.075, 0, 0);
       const face = new THREE.CylinderGeometry(0.066, 0.066, 0.008, 28); face.rotateZ(Math.PI / 2); add(g, face, M.mag, w * 0.3, 0, 0);
       for (let k = 0; k < 3; k++) { const a = k * 2.094; const n = new THREE.CylinderGeometry(0.006, 0.006, 0.02, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, w * 0.3 + 0.01, Math.cos(a) * 0.035, Math.sin(a) * 0.035, 0, 0, 0, false); }
       add(g, cylX(0.018, 0.022, 0.03, 12), M.alu, w * 0.3 + 0.01, 0, 0);
@@ -319,13 +326,23 @@
       const knob = (frontW ? knobF : knobR).map((g) => { const m = add(spin, g, M.rubber, 0, 0, 0); m.visible = false; return m; });
       if (frontW) {
         rim(spin, WF);
-        // spindle and kingpin (steers, doesn't spin), a brake disc on the KZ
-        add(flip, cylX(0.012, 0.012, 0.12, 8), M.chrome, -0.07, 0, 0);
-        add(flip, new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), M.frame, -0.13, 0.01, 0);
+        // a brake disc on the KZ (steers, doesn't spin); the spindle from the chassis's kingpin is placed every frame
         if (KZ || SC) { add(flip, cylX(0.075, 0.075, 0.005, 24), M.cast, -0.06, 0, 0); add(flip, rbox(0.03, 0.05, 0.06, 0.008), M.red, -0.06, 0.06, 0); }
       } else rim(spin, WR);
       wheels.push({ corner, flip, spin, left, front: frontW, side, stock, knob });
     }
+    // the spindles: from each kingpin (on the chassis) into its wheel's hub, wherever the steering and the suspension put
+    // the wheel (afterWheels)
+    const spindles = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8), M.chrome); m.castShadow = true; rootG.add(m); return { m, w: wheels[i], kp: toRoot(V3(wheels[i].side * (trackF / 2 - 0.13), RF, zF)) }; });
+    const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    function afterWheels() {
+      for (const s of spindles) {
+        const c = s.w.corner; _b.set(-s.w.side * WF * 0.35, 0, 0).applyQuaternion(c.quaternion).add(c.position);
+        _a.subVectors(_b, s.kp); const len = _a.length();
+        s.m.position.addVectors(s.kp, _b).multiplyScalar(0.5); s.m.quaternion.setFromUnitVectors(_up, _a.multiplyScalar(1 / Math.max(len, 1e-6))); s.m.scale.set(0.012, len, 0.012);
+      }
+    }
+    afterWheels();
     // tie rods from the column to the spindles (static - a little artistic licence)
     for (const sx of [-1, 1]) tubeAB(model, V3(0, 0.1, -0.74), V3(sx * (trackF / 2 - 0.16), 0.11, zF + 0.05), 0.007, M.chrome, 6);
 
@@ -366,7 +383,7 @@
     return {
       root: rootG, model, exterior: model, interior: model, wheels, steerWheel, eye: toRoot(eye),
       exhaustTips: tips, materials: M, headlights, tailLens: [], mirrors: [],
-      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, variant: 'kart', cls: CLS,
+      setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, afterWheels, variant: 'kart', cls: CLS,
     };
   }
 

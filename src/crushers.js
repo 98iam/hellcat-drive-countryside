@@ -403,15 +403,19 @@
       for (const sx of [-1, 1]) {
         add(body, new THREE.BoxGeometry(0.01, 0.012, 0.03), M.chrome, sx * 0.78, 0.9, -0.08);
       }
-      // sidepods behind the egg with their vents
+      // sidepods behind the egg with their vents (ending 6 cm ahead of the rear tyre: a metre long they ran 10 cm into it,
+      // the stripe too)
       for (const sx of [-1, 1]) {
-        add(body, rbox(0.26, 0.26, 1.0, 0.07), M.paint, sx * 0.72, 0.36, 0.5);
+        add(body, rbox(0.26, 0.26, 0.84, 0.07), M.paint, sx * 0.72, 0.36, 0.42);
         for (let k = 0; k < 5; k++) add(body, new THREE.BoxGeometry(0.012, 0.03, 0.55), M.black, sx * 0.852, 0.3 + k * 0.035, 0.52);
-        add(body, new THREE.BoxGeometry(0.01, 0.025, 0.9), M.sky, sx * 0.853, 0.47, 0.5);
+        add(body, new THREE.BoxGeometry(0.01, 0.025, 0.78), M.sky, sx * 0.853, 0.47, 0.44);
       }
       // the open frame behind: rails, a chromed small-block with its air cleaner, zoomie headers
       for (const sx of [-1, 1]) { tubeAB(body, V3(sx * 0.42, 0.3, 0.3), V3(sx * 0.42, 0.3, 1.75), 0.03, M.black); tubeAB(body, V3(sx * 0.42, 0.3, 1.2), V3(sx * 0.32, 0.72, 0.6), 0.022, M.black); }
       tubeAB(body, V3(-0.42, 0.3, 1.75), V3(0.42, 0.3, 1.75), 0.03, M.black);
+      // (the rear axle across the rails into the hubs, its diff on it: the frame's open, and the wheels stood 17 cm off it)
+      tubeAB(body, V3(-(trackR / 2 - 0.06), RR, zR), V3(trackR / 2 - 0.06, RR, zR), 0.04, M.black, 12);
+      add(body, new THREE.SphereGeometry(0.11, 16, 12), M.steel, 0, RR, zR);
       add(body, rbox(0.44, 0.32, 0.62, 0.05), M.steel, 0, 0.5, 0.95);
       for (const sx of [-1, 1]) add(body, rbox(0.12, 0.08, 0.56, 0.02), M.chrome, sx * 0.17, 0.72, 0.95, 0, 0, sx * 0.5);
       add(body, cylZ(0.05, 0.05, 0.1, 12), M.steel, 0, 0.72, 0.95);
@@ -486,6 +490,9 @@
         const tl = add(body, rbox(0.12, 0.08, 0.03, 0.01), M.tail, sx * 0.38, 0.62, 2.76); tl.castShadow = false;
       }
       tubeAB(body, V3(-0.45, 0.56, 2.72), V3(0.45, 0.56, 2.72), 0.03, M.black);
+      // (the axles under the rails out into the hubs, the diff on the rear: each wheel floated 25 cm off the frame)
+      for (const [z, tr, r] of [[zF, trackF, RF], [zR, trackR, RR]]) tubeAB(body, V3(-(tr / 2 - 0.06), r, z), V3(tr / 2 - 0.06, r, z), 0.04, M.black, 12);
+      add(body, new THREE.SphereGeometry(0.12, 16, 12), M.black, 0, RR, zR);
       spots(0.7, 0.6, -3.2);
       // driver's dash and wheel
       add(body, rbox(0.56, 0.1, 0.18, 0.03), M.black, 0, yF - 0.02, -1.38, -0.4, 0, 0);
@@ -547,6 +554,8 @@
           P.tips.push(toRoot(b));
         }
       }
+      // (the front axle out of the body into the hubs: under the spats the front wheels stood 18 cm off it on nothing)
+      tubeAB(body, V3(-(trackF / 2 - 0.06), RF, zF), V3(trackF / 2 - 0.06, RF, zF), 0.04, M.black, 12);
       // the nose intake
       add(body, new THREE.CircleGeometry(0.22, 28), M.black, 0, 0.66, -4.33, 0, Math.PI, 0, false).scale.set(0.9, 1.25, 1);
       // tail fin
@@ -955,7 +964,8 @@
         tubeAB(body, V3(sx * 0.22, RF, zF), V3(sx * (trackF / 2 - 0.05), RF, zF), 0.02, M.steel);
         tubeAB(body, V3(sx * 0.2, RR, zR), V3(sx * (trackR / 2 - 0.05), RR, zR), 0.022, M.steel);
         add(body, arcGeo(zR, RR, 0.15, 0.162, 0.25, Math.PI - 0.1, 0.12), M.black, sx * trackR / 2 - 0.06, 0, 0);
-        tubeAB(body, V3(sx * (trackR / 2 - 0.05), RR + 0.1, zR + 0.05), V3(sx * 0.2, 0.3, zR + 0.05), 0.01, M.black);
+        // (the guard's stay ends in the guard's inner edge - it ended inside the tyre's outline, into its sidewall)
+        tubeAB(body, V3(sx * (trackR / 2 - 0.055), RR + 0.112, zR + 0.11), V3(sx * 0.2, 0.3, zR + 0.05), 0.01, M.black);
         const ox = sx * 0.74, oz = 0.06;
         tubeAB(body, V3(sx * 0.19, 0.2, oz - 0.08), V3(ox, 0.18, oz), 0.017, M.steel);
         tubeAB(body, V3(sx * 0.19, 0.2, oz + 0.1), V3(ox, 0.18, oz), 0.013, M.steel);
@@ -1034,7 +1044,9 @@
       // The faceted wedge, as in the game: a knife-edge prow, the long diagonal crease from the front corner up to the
       // tail, a flat roof. Right side (the left mirrors it): A prow top (centre), Bc front-bottom corner, C shoulder,
       // E tail top, F tail bottom. All of it black glass (from outside, black as a phone screen)
-      const A = [0, 0.62, -2.44], Bc = [0.66, 0.24, -1.95], Cs = [0.6, 1.22, 0.3], E = [0.66, 1.08, 2.36], F = [0.78, 0.3, 2.28];
+      // (the front corner at 0.75, out past the front tyres: at 0.66 their outer shoulders came 2 cm out through the side
+      // facets standing still and 11 cm at lock - now clear at rest, 4 cm at full lock, inside the body's 0.8 half-width)
+      const A = [0, 0.62, -2.44], Bc = [0.75, 0.24, -1.95], Cs = [0.6, 1.22, 0.3], E = [0.66, 1.08, 2.36], F = [0.78, 0.3, 2.28];
       const mir = (p) => [-p[0], p[1], p[2]];
       const v = [A, Bc, Cs, E, F, mir(Bc), mir(Cs), mir(E), mir(F)];   // 0 A, 1-4 right, 5-8 left
       const Fc = [[0, 5, 1],                     // the front face under the prow
@@ -1761,10 +1773,17 @@
       // the front cowl, over the front wheels
       add(body, loft([{ z: zF - 0.47, w: 0.3, yb: 0.3 - low, yt: 0.5 - low * 0.5, n: 3 }, { z: zF - 0.4, w: 0.46, yb: 0.26 - low, yt: 0.62 - low * 0.5, n: 3.2 },
         { z: zF - 0.26, w: 0.6, yb: Math.max(0.4, wyF - 0.08), yt: 0.72 - low * 0.5, n: 3.5 }, { z: zF - 0.08, w: 0.64, yb: wyF, yt: 0.77 - low * 0.5, n: 4 },
-        { z: zF + 0.2, w: 0.64, yb: wyF, yt: 0.84 - low * 0.5, n: 4 }, { z: zF + 0.27, w: 0.6, yb: 0.32 - low, yt: 0.86 - low * 0.5, n: 4 }], { seg: 36 }), M.paint, 0, 0, 0);
+        { z: zF + 0.2, w: 0.64, yb: wyF, yt: 0.84 - low * 0.5, n: 4 }, { z: zF + 0.27, w: 0.6, yb: Math.max(0.32 - low, 2 * RF - 0.15), yt: 0.86 - low * 0.5, n: 4 }], { seg: 36 }), M.paint, 0, 0, 0);
+      // (the trailing lip no lower than the tyre lets it: on the bigger wheels it came down through the tyres' rear tops)
       add(body, rbox(0.9, 0.1, 0.1, 0.04), M.black, 0, 0.3 - low, zF - 0.47);          // bumper
+      // (the front beam into the hubs and its transverse leaf on it, inboard of the tyres: under the cowl the front wheels
+      // were held by nothing)
+      tubeAB(body, V3(-(trackF / 2 - 0.05), RF, zF), V3(trackF / 2 - 0.05, RF, zF), 0.025, M.black, 10);
+      add(body, rbox(trackF - WF - 0.2, 0.03, 0.06, 0.01), M.black, 0, RF + 0.05, zF);
       // the dash, floorboard, seat pod, seat, the rear body over the back wheels
-      const zD = zF + 0.28, zS1 = REC ? zR - 0.45 : JET ? zR - 0.72 : zR - 0.25, zS0 = zS1 - 0.58;
+      // (the seat pod's back 2 cm clear of the rear tyre, as on the standard cart - the LSV's and Hot Rod's bigger tyres ran
+      // 3 and 1.5 cm into its back corners)
+      const zD = zF + 0.28, zS1 = REC ? zR - 0.45 : JET ? zR - 0.72 : zR - Math.max(0.25, RR + 0.02), zS0 = zS1 - 0.58;
       add(body, rbox(1.12, 0.14, 0.1, 0.03), M.black, 0, 0.8 - low * 0.5, zD);
       add(body, rbox(1.02, 0.05, zS0 - zD, 0.02), M.mat, 0, 0.3 - low, (zD + zS0) / 2);
       add(body, rbox(1.12, 0.32, zS1 - zS0, 0.05), M.paint, 0, 0.46 - low, (zS0 + zS1) / 2);
@@ -2289,7 +2308,9 @@
       // the picture's pixels -> model (z, y): its wheels' centres 925 px apart for the 2.94 m wheelbase, the ground at 830
       const K = L / 925, Q = (x, y) => new THREE.Vector2((x - 827.5) * K, (830 - y) * K);
       const Qs = (pts) => pts.map(([x, y]) => Q(x, y));
-      const SIX_FRONT = [[800, 315], [660, 325], [540, 370], [455, 450], [410, 540], [400, 620], [412, 700], [450, 755], [520, 788], [650, 800], [790, 790], [880, 755], [940, 690], [962, 600], [955, 530]];
+      // (round the front wheel its edge an arch 140 px / 0.445 m out from the hub, like the eyebrow's and the nose's: it ran
+      // 0.15 m behind the hub, and the steered tyre's back edge cut through the 6 and the canopy behind it)
+      const SIX_FRONT = [[800, 315], [660, 325], [540, 370], [455, 450], [410, 540], [464, 621], [500, 684], [503, 744], [520, 788], [650, 800], [790, 790], [880, 755], [940, 690], [962, 600], [955, 530]];
       const start = (x, y) => { const s = new THREE.Shape(), q = Q(x, y); s.moveTo(q.x, q.y); return s; };
       const lines = (s, pts) => { for (const q of Qs(pts)) s.lineTo(q.x, q.y); return s; };
       // the 6: the hook's top from its tip, round the front and the bowl's bottom, up its back and over its top to the
@@ -2408,12 +2429,13 @@
         // the side fairing: a long cigar between the wheels at hub height, pointed at the front, rounded off at the back
         const secs = [];
         for (let i = 0; i <= 20; i++) {
-          const u = i / 20, z = -1.42 + 2.87 * u, r = 0.13 * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.14)), 0.6) * (u > 0.9 ? Math.sqrt(Math.max(0.04, 1 - ((u - 0.9) / 0.1) ** 2)) : 1);
+          const u = i / 20, z = -1.46 + 2.91 * u, r = 0.13 * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.14)), 0.6) * (u > 0.9 ? Math.sqrt(Math.max(0.04, 1 - ((u - 0.9) / 0.1) ** 2)) : 1);
           secs.push({ z, xc: sx * 0.6, w: r + 0.004, yb: 0.47 - r, yt: 0.47 + r, n: 2 });
         }
         add(body, loft(secs, { seg: 24 }), M.paint, 0, 0, 0);
-        // the curved fairing behind each front wheel, from the side fairing's nose up round the back of the tyre
-        add(body, arcGeo(zF, RF, 0.52, 0.56, -0.38, 1.45, 0.2), M.paint, sx > 0 ? 0.63 : -0.83, 0, 0);
+        // the curved fairing behind each front wheel, from the side fairing's nose up round the back of the tyre (its foot
+        // at hub height on the cigar's nose, its inner edge in at the body: it hung 20 cm under the nose, 15 cm off the body)
+        add(body, arcGeo(zF, RF, 0.52, 0.56, 0, 1.45, 0.2), M.paint, sx > 0 ? 0.5 : -0.7, 0, 0);
         // the V12's exhaust stubs: a row of short pipes out of each side of the bonnet, raked back
         for (let k = 0; k < 6; k++) {
           const z = -3.1 + k * 0.22, q = onSkin(sx, z, 0.76), dir = q.n.clone().add(V3(0, 0.1, 0.6)).normalize();
@@ -2423,6 +2445,8 @@
         // the tail fins: two tall ones side by side, their tops rounded
         add(body, profile([[2.25, 0.88], [2.42, 1.48], [2.53, 1.57], [3.1, 1.57], [3.23, 1.49], [3.3, 0.74], [2.25, 0.78]], 0.1, 0.03), M.paint, sx * 0.27, 0, 0);
       }
+      // (the axles, through the body into the hubs: the wheels stood 16-19 cm out from the cigar with nothing to them)
+      for (const [z, tr, r] of [[zF, trackF, RF], [zR, trackR, RR]]) tubeAB(body, V3(-(tr / 2 - 0.06), r, z), V3(tr / 2 - 0.06, r, z), 0.035, M.steel, 12);
       // a Union flag on each side of the nose, laid on the skin
       { const flag = canvasTex(256, 128, (gx, w, h) => {
           gx.fillStyle = '#012169'; gx.fillRect(0, 0, w, h);
@@ -2497,12 +2521,14 @@
       const sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
       // ---- the body: cross-sections from the cowl to the tail (the coupe's round-shouldered, tumbled-in sides)
       const Wz = tbl([[ZC, 0.62], [-0.38, 0.66], [-0.2, 0.69], [0.6, 0.71], [1.4, 0.7], [1.9, 0.67], [2.15, 0.6], [2.27, 0.5], [ZT, 0.36]]);
-      const yBz = tbl([[ZC, 0.36], [1.6, 0.36], [2.0, 0.4], [2.25, 0.48], [ZT, 0.56]]);
+      // (the underside raised in an arch over the rear tyres, a tub for them: with none the body's side and floor ran through
+      // the inner 16 cm of each - over the arch the shoulder kept where it was, the side only 0.1 deep there)
+      const yB0 = tbl([[ZC, 0.36], [1.6, 0.36], [2.0, 0.4], [2.25, 0.48], [ZT, 0.56]]), yBz = archY(yB0, [zR], RR, RR + 0.05);
       const ySh = tbl([[ZC, 0.96], [-0.3, 0.99], [0.6, 1.0], [1.3, 0.99], [1.9, 0.9], [2.2, 0.76], [ZT, 0.66]]);
       const yTop = tbl([[ZC, 1.0], [-0.42, 1.03], [-0.4, 1.06], [ZWT, 1.35], [-0.2, 1.375], [0.3, 1.385], [ZB, 1.355], [0.85, 1.27], [1.05, 1.13], [ZD, 1.06], [1.6, 1.0], [1.95, 0.9], [2.2, 0.76], [ZT, 0.66]]);
       const Wtz = tbl([[ZC, 0.5], [ZWT, 0.56], [0.3, 0.58], [ZB, 0.56], [ZD, 0.52], [ZT, 0.3]]);
       const section = (z) => {
-        const W = Wz(z), yb = yBz(z), ysh = Math.max(ySh(z), yb + 0.15), yt = Math.max(yTop(z), ysh + 0.02), Wb = W - 0.035, wt = Math.min(Wtz(z), Wb - 0.02);
+        const W = Wz(z), yb = yBz(z), ysh = Math.max(ySh(z), yB0(z) + 0.15, yb + 0.1), yt = Math.max(yTop(z), ysh + 0.02), Wb = W - 0.035, wt = Math.min(Wtz(z), Wb - 0.02);
         const P = [[0, yb], [W * 0.6, yb], [W - 0.06, yb + 0.005], [W - 0.02, yb + 0.03]];
         for (let k = 1; k <= 5; k++) { const t = k / 5; P.push([W - 0.02 * (1 - t) + 0.025 * Math.sin(Math.PI * t), yb + 0.03 + (ysh - yb - 0.03) * t]); }
         P.push([W - 0.012, ysh + 0.012], [Wb, ysh + 0.03]);
@@ -2511,7 +2537,7 @@
         return P;
       };
       // (the glass: the windshield, the door window, the quarter window; a small back window on the slope)
-      const ST = stationsOf(ZC, ZT, 0.05, [-0.42, -0.4, ZWT, -0.3, -0.26, 0.45, 0.52, 0.8, ZB, 0.92, 1.02]);
+      const ST = stationsOf(ZC, ZT, 0.05, [-0.42, -0.4, ZWT, -0.3, -0.26, 0.45, 0.52, 0.8, ZB, 0.92, 1.02, zR - RR - 0.05, zR + RR + 0.05]);
       const g = carBody({
         stations: ST, section, capMat: 0,
         mat: (b, z) => {
@@ -2557,6 +2583,9 @@
       // the shocks; the grille shell over the axle (red, its chrome bars, the radiator behind it) and the hose to the engine
       for (const sx of [-1, 1]) tubeAB(body, V3(sx * 0.38, 0.36, zF - 0.25), V3(sx * 0.42, 0.36, zR + 0.75), 0.04, M.black, 8);
       for (const zz of [zF - 0.2, -0.6, 0.6]) tubeAB(body, V3(-0.38, 0.36, zz), V3(0.38, 0.36, zz), 0.03, M.black, 8);
+      // (the rear axle into the hubs and its diff, under the tubs - seen now the body's no longer down round the tyres)
+      tubeAB(body, V3(-(trackR / 2 - 0.06), RR, zR), V3(trackR / 2 - 0.06, RR, zR), 0.045, M.chrome, 12);
+      add(body, new THREE.SphereGeometry(0.13, 18, 12), M.polish, 0, RR, zR);
       tubeAB(body, V3(-0.62, RF - 0.04, zF), V3(0.62, RF - 0.04, zF), 0.03, M.chrome, 12);
       for (const sx of [-1, 1]) {
         tubeAB(body, V3(sx * 0.6, RF - 0.04, zF), V3(sx * 0.62, RF + 0.04, zF), 0.03, M.chrome, 10);
@@ -2619,7 +2648,7 @@
       add(eg, rbox(0.42, 0.012, 0.62, 0.004), M.alu, 0, 1.256, 0);
       // ---- the firewall (red, the cowl's front), the seat, the dash and the wheel, the driver in a helmet
       add(body, rbox(1.2, 0.6, 0.03, 0.02), M.paint, 0, 0.68, ZC + 0.01);
-      add(body, rbox(1.2, 0.04, 2.0, 0.01), M.trimIn, 0, 0.4, 0.5);
+      add(body, rbox(1.2, 0.04, 1.45, 0.01), M.trimIn, 0, 0.4, 0.225);          // (the floor to the tubs: on to 1.5 it ran through the tyres)
       add(body, rbox(1.1, 0.14, 0.5, 0.05), M.trimIn, 0, 0.5, 0.45);
       add(body, rbox(1.1, 0.6, 0.12, 0.05), M.trimIn, 0, 0.8, 0.72, 0.18, 0, 0);
       add(body, rbox(1.2, 0.16, 0.2, 0.04), M.paint, 0, 0.94, -0.36);
@@ -3372,7 +3401,7 @@
         const bz = fz * 0.235;
         add(body, rbox(0.17, 0.026, 0.03, 0.008), M.rcPlast, 0, 0.075, bz);
         const sk = add(body, rbox(0.11, 0.005, 0.05, 0.002), M.rcPlast, 0, 0.062, fz * 0.214); sk.rotation.x = -fz * 0.5;     // (the skid plate, angled up into the bumper)
-        add(body, rbox(0.15, 0.09, 0.008, 0.004), M.rcPlast, 0, 0.115, fz * 0.142);       // shock tower
+        add(body, rbox(0.15, 0.09, 0.008, 0.004), M.rcPlast, 0, 0.115, (fz < 0 ? zF : zR) + fz * 0.008);       // shock tower (just outboard of the axle line: the upper arms pivot on its inner face, the shocks bolt to its outer - at 0.142 both were in mid-air)
         add(body, rbox(0.04, 0.035, 0.05, 0.006), M.rcBlack, 0, 0.078, fz * 0.17);         // diff case
       }
       for (const sx of [-1, 1]) { add(body, rbox(0.022, 0.016, 0.01, 0.004), M.rcPlast, sx * 0.05, 0.08, -0.252); add(body, new THREE.CircleGeometry(0.006, 16), M.led, sx * 0.05, 0.08, -0.258, 0, Math.PI, 0, false); }
@@ -3396,7 +3425,7 @@
           i, sx, z0, fz,
           lo: mk(0.006, 1, M.rcPlast), up: mk(0.004, 1, M.rcPlast), dog: mk(0.0035, 1, M.steel),
           shBody: mk(0.0075, 1, M.rcShock), shRod: mk(0.0022, 1, M.chrome), spring: new THREE.Group(),
-          top: V3(sx * 0.068, 0.153, z0 + fz * 0.022),
+          top: V3(sx * 0.068, 0.153, z0 + fz * 0.02),
         };
         // (the spring: a helix along its own y, scaled to the shock's length)
         const hp = []; for (let k = 0; k <= 96; k++) { const a = k / 96 * Math.PI * 2 * 9; hp.push(V3(Math.cos(a) * 0.0105, k / 96, Math.sin(a) * 0.0105)); }
@@ -3411,10 +3440,12 @@
         for (const s of susp) {
           const c = wheels[s.i].corner.position; _hp.set(c.x, c.y + cgH, c.z - zOff);             // the hub, in model space
           const inX = s.sx * 0.05, hubIn = V3(_hp.x - s.sx * 0.03, _hp.y, _hp.z);
-          place(s.lo, V3(inX, 0.058, s.z0), V3(hubIn.x, hubIn.y - 0.018, hubIn.z));
+          const loA = V3(inX, 0.058, s.z0), loB = V3(hubIn.x, hubIn.y - 0.018, hubIn.z);
+          place(s.lo, loA, loB);
           place(s.up, V3(s.sx * 0.045, 0.1, s.z0), V3(hubIn.x, hubIn.y + 0.016, hubIn.z));
           place(s.dog, V3(s.sx * 0.02, 0.078, s.z0 + s.fz * 0.005), hubIn);
-          const low = V3(hubIn.x - s.sx * 0.012, hubIn.y - 0.014, hubIn.z + s.fz * 0.012);
+          // (the shock's lower eye on the lower arm's side, 80% out along it - it rides with the arm, not 4 mm off it)
+          const low = loA.clone().lerp(loB, 0.8); low.z += s.fz * 0.009;
           const mid = s.top.clone().lerp(low, 0.45);
           place(s.shBody, s.top, mid); place(s.shRod, mid, low); placeS(s.spring, s.top.clone().lerp(low, 0.06), low.clone().lerp(s.top, 0.12));
         }
@@ -3722,8 +3753,9 @@
         add(body, rbox(1.12, 0.55, 0.04, 0.03), M.dBlack, 0, 1.15, ZB + 0.08);
         for (let k = 0; k < 6; k++) add(body, new THREE.BoxGeometry(1.0, 0.025, 0.02), M.chrome, 0, 0.95 + k * 0.08, ZB + 0.055, 0, 0, 0, false);
         for (const sx of [-1, 1]) {
-          // (the fender: a black shell over the front wheel, the round lamps on its nose)
-          const fd = new THREE.CylinderGeometry(0.66, 0.66, 0.42, 24, 1, true, -Math.PI / 2, Math.PI); fd.rotateZ(Math.PI / 2);
+          // (the fender: a black shell over the front wheel, the round lamps on its nose; the half from theta 0 is the top
+          // half once it's turned - from -90 deg it covered the wheel's back half and ran 12 cm into the ground under the axle)
+          const fd = new THREE.CylinderGeometry(0.66, 0.66, 0.42, 24, 1, true, 0, Math.PI); fd.rotateZ(Math.PI / 2);
           add(body, fd, M.dBlack, sx * 1.0, RF + 0.02, zF);
           add(body, new THREE.BoxGeometry(0.42, 0.06, 0.62), M.dBlack, sx * 1.0, 0.95, zF - 0.85);
           add(body, new THREE.BoxGeometry(0.42, 0.06, 0.5), M.dBlack, sx * 1.0, 0.95, zF + 0.6);
@@ -4421,7 +4453,8 @@
         // the big brakes behind the spokes: a drilled-look disc turning with the wheel, the caliper fixed at its trailing top
         add(spin, cylX(0.19, 0.19, 0.03, 40), M.steel, -0.02, 0, 0);
         add(spin, cylX(0.1, 0.1, 0.034, 24), M.black, -0.02, 0, 0);
-        const ph = left ? Math.PI - 0.8 : 0.8, cal = add(flip, rbox(0.06, 0.17, 0.09, 0.02), M.caliper || (M.caliper = new THREE.MeshStandardMaterial({ color: 0xc01818, roughness: 0.4 })), 0.005, 0.15 * Math.sin(ph), 0.15 * Math.cos(ph));
+        // (the caliper astride the disc, behind the dished spokes: 2.5 cm further out, the spokes swept through its face)
+        const ph = left ? Math.PI - 0.8 : 0.8, cal = add(flip, rbox(0.06, 0.17, 0.09, 0.02), M.caliper || (M.caliper = new THREE.MeshStandardMaterial({ color: 0xc01818, roughness: 0.4 })), -0.02, 0.15 * Math.sin(ph), 0.15 * Math.cos(ph));
         cal.rotation.x = -ph;
       }
       wheels.push({ corner, flip, spin, left, front: frontW, side, stock, pkg });

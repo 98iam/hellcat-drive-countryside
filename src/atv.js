@@ -363,7 +363,8 @@
     }
     const rimR = 0.127;
     function rim(g, W) {
-      add(g, cylX(rimR, rimR, W * 0.84, 32, true), M.rimDark, 0, 0, 0);
+      // (the barrel both sides: single-sided, seen from inboard the wheel was see-through, the axle running into nothing)
+      add(g, cylX(rimR, rimR, W * 0.84, 32, true), M.rimDarkD || (M.rimDarkD = Object.assign(M.rimDark.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
       const fx = W * 0.3;
       add(g, cylX(rimR * 0.95, rimR * 0.95, 0.008, 32), M.rimDark, fx - 0.03, 0, 0);
       // eight split spokes from the hub to the rim
@@ -382,10 +383,12 @@
     const tyR = carcass(RR - 0.016, WRr, rimR), trR = TURBO ? null : knob(RR, WRr, 20);
     const slickR = TURBO ? carcass(RR, WRr, rimR) : null;
     // (the package: sand paddles on the back, ribbed fronts)
-    const tyP = carcass(RR - 0.004, 0.28, rimR);
-    const pad = []; for (let k = 0; k < 10; k++) { const b = new THREE.BoxGeometry(0.26, 0.026, 0.018); b.translate(0, RR + 0.008, 0); b.rotateX(k * Math.PI * 2 / 10); pad.push(b); }
+    // (the paddles' tips on RR - the physics' radius - their feet sunk in the carcass under them, down its shoulders too:
+    // they stood 2 cm proud of it, the rear wheels sinking into the ground, and floated 3 mm off the carcass)
+    const tyP = carcass(RR - 0.022, 0.28, rimR);
+    const pad = []; for (let k = 0; k < 10; k++) { const b = new THREE.BoxGeometry(0.26, 0.032, 0.018); b.translate(0, RR - 0.016, 0); b.rotateX(k * Math.PI * 2 / 10); pad.push(b); }
     const padG = mergeGeos(pad);
-    const ribF = []; for (const ox of [-0.3, 0, 0.3]) { const t = new THREE.TorusGeometry(RF - 0.004, 0.008, 6, 40); t.rotateY(Math.PI / 2); t.translate(ox * WF, 0, 0); ribF.push(t); }
+    const ribF = []; for (const ox of [-0.3, 0, 0.3]) { const t = new THREE.TorusGeometry(RF - 0.008, 0.008, 6, 40); t.rotateY(Math.PI / 2); t.translate(ox * WF, 0, 0); ribF.push(t); }
     const ribG = mergeGeos(ribF), tyRib = carcass(RF - 0.004, WF, rimR);
     const wheels = [];
     for (let i = 0; i < 4; i++) {
@@ -422,7 +425,7 @@
     // back: the swingarm from its pivot to the axle, the axle tube, one shock in the middle, the chain on the left
     const piv = V3(0, 0.33, fz(0.62));
     for (const sx of [-1, 1]) link(M.frame, 0.024, V3(sx * 0.12, piv.y, piv.z), { w: [2, 3], t: 0.5, o: V3(sx * 0.13, 0.0, -0.02) });
-    link(M.frame, 0.03, { w: 2, o: V3(0.06, 0, 0) }, { w: 3, o: V3(-0.06, 0, 0) });
+    link(M.frame, 0.03, { w: 2, o: V3(-(WRr * 0.3 - 0.03), 0, 0) }, { w: 3, o: V3(WRr * 0.3 - 0.03, 0, 0) });   // (out to the hub faces)
     shock(V3(0, 0.68, fz(0.78)), { w: [2, 3], t: 0.5, o: V3(0, 0.07, -0.22) }, true, 0.024);
     link(M.black, 0.012, V3(-0.18, 0.4, fz(0.42)), { w: 2, o: V3(0.11, 0.06, 0) });
     link(M.black, 0.012, V3(-0.18, 0.32, fz(0.42)), { w: 2, o: V3(0.11, -0.06, 0) });

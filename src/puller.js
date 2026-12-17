@@ -168,8 +168,10 @@
     for (const sx of [-1, 1]) {
       for (const y of [0.24, 0.78]) tubeAB(model, V3(sx * 0.5, y, zW0 + 0.08), V3(sx * 0.5, y, zW0 - 0.62), 0.026, M.accent);
       for (const z of [zW0 + 0.08, zW0 - 0.62]) tubeAB(model, V3(sx * 0.5, 0.22, z), V3(sx * 0.5, 0.8, z), 0.026, M.accent);
-      tubeAB(model, V3(sx * 0.5, 0.78, zW0 + 0.08), V3(sx * 0.36, RAIL_Y + 0.05, zF + 0.25), 0.028, M.accent);
-      tubeAB(model, V3(sx * 0.5, 0.24, zW0 + 0.08), V3(sx * 0.36, RAIL_Y - 0.06, zF + 0.1), 0.024, M.accent);
+      // (into the rail level with the cradle's back posts: run back to the axle, past ~0.3 rad of lock the front tyre swept
+      // through both braces)
+      tubeAB(model, V3(sx * 0.5, 0.78, zW0 + 0.08), V3(sx * 0.36, RAIL_Y + 0.05, zW0 + 0.06), 0.028, M.accent);
+      tubeAB(model, V3(sx * 0.5, 0.24, zW0 + 0.08), V3(sx * 0.36, RAIL_Y - 0.06, zW0 + 0.06), 0.024, M.accent);
     }
     tubeAB(model, V3(-0.5, 0.8, zW0 - 0.62), V3(0.5, 0.8, zW0 - 0.62), 0.03, M.accent);
     tubeAB(model, V3(-0.5, 0.8, zW0 + 0.08), V3(0.5, 0.8, zW0 + 0.08), 0.026, M.accent);
@@ -414,32 +416,36 @@
     add(model, new THREE.TorusGeometry(0.07, 0.025, 10, 20), M.chrome, 0, 0.51, zR + 0.95, 0, Math.PI / 2, 0);
 
     // ---------------------------------------------------------------- wheels
-    // rear: 30.5L-32 cut pulling tyre - tall round-shouldered carcass and sharpened chevron bars
+    // rear: 30.5L-32 cut pulling tyre - tall round-shouldered carcass and sharpened chevron bars. The bars' tips sit on the
+    // physics radius (0.87, the R-2s' 0.915), the carcass the bar depth under it: drawn on the radius, the bars stood 5.5 cm
+    // proud and sank that far into the ground. (RR stays the axle height for the frame and fenders.)
+    const RRc = RR - 0.055, cr = (r) => 0.41 + (r - 0.41) * (RRc - 0.41) / (RR - 0.41);
     const tyreR = latheX([[0.41, -0.33], [0.46, -0.365], [0.56, -0.39], [0.68, -0.392], [0.78, -0.375], [0.835, -0.34], [RR - 0.012, -0.28],
-      [RR, -0.2], [RR, 0.2], [RR - 0.012, 0.28], [0.835, 0.34], [0.78, 0.375], [0.68, 0.392], [0.56, 0.39], [0.46, 0.365], [0.41, 0.33]], 64);
+      [RR, -0.2], [RR, 0.2], [RR - 0.012, 0.28], [0.835, 0.34], [0.78, 0.375], [0.68, 0.392], [0.56, 0.39], [0.46, 0.365], [0.41, 0.33]].map(([r, x]) => [cr(r), x]), 64);
     // (the left wheel sits in a group turned 180 deg, so it gets a mirrored set)
     function lugs(dir) {
       const list = [];
       for (let k = 0; k < 46; k++) {
         const side = k & 1 ? 1 : -1, phi = k * Math.PI * 2 / 46;
         const b = new THREE.BoxGeometry(0.4, 0.07, 0.05);
-        b.rotateY(-side * dir * 0.62); b.translate(side * 0.18, RR + 0.02, 0);
+        b.rotateY(-side * dir * 0.62); b.translate(side * 0.18, RRc + 0.02, 0);
         // wrap over the shoulder a little
-        const sh = new THREE.BoxGeometry(0.08, 0.12, 0.05); sh.rotateZ(side * 0.7); sh.translate(side * 0.36, RR - 0.04, dir * 0.12);
+        const sh = new THREE.BoxGeometry(0.08, 0.12, 0.05); sh.rotateZ(side * 0.7); sh.translate(side * 0.36, RRc - 0.04, dir * 0.12);
         b.rotateX(phi); sh.rotateX(phi); list.push(b, sh);
       }
       return mergeGeos(list);
     }
     const lugGeoR = lugs(1), lugGeoL = lugs(-1);
     // off-road package: R-2 deep-lug rears - fewer, far taller bars at a steeper angle, uncut (the rolling radius grows
-    // from 0.87 to 0.915 m with them), and lugged fronts
+    // from 0.87 to 0.915 m with them: their tips land there, clear of the fender shell at full bump), and lugged fronts
     function deepLugs(dir) {
       const list = [];
       for (let k = 0; k < 34; k++) {
         const side = k & 1 ? 1 : -1, phi = k * Math.PI * 2 / 34;
         const b = new THREE.BoxGeometry(0.42, 0.13, 0.075);
-        b.rotateY(-side * dir * 0.78); b.translate(side * 0.19, RR + 0.035, 0);
-        const sh = new THREE.BoxGeometry(0.1, 0.17, 0.075); sh.rotateZ(side * 0.7); sh.translate(side * 0.37, RR - 0.02, dir * 0.15);
+        b.rotateY(-side * dir * 0.78); b.translate(side * 0.19, RRc + 0.035, 0);
+        // (the shoulder 3 cm in: at 0.37 its corner stood 2.3 cm out through the painted inner fender wall and its decal)
+        const sh = new THREE.BoxGeometry(0.1, 0.17, 0.075); sh.rotateZ(side * 0.7); sh.translate(side * 0.34, RRc - 0.02, dir * 0.15);
         b.rotateX(phi); sh.rotateX(phi); list.push(b, sh);
       }
       return mergeGeos(list);
@@ -458,22 +464,30 @@
     }
     const flugR = frontLugs(1), flugL = frontLugs(-1);
     // polished 32 in rim: lip, deep cone dish, centre plate with nuts, planetary hub
+    // (the rims' open surfaces drawn both sides: the dishes are cones whose front faces point inboard, so from outboard the
+    // polished funnel was culled and the eye went 53 cm down to the back disc, and from inboard the back disc and barrel were)
+    const polishD = Object.assign(M.polish.clone(), { side: THREE.DoubleSide }), aluD = Object.assign(M.alu.clone(), { side: THREE.DoubleSide });
+    const steelD = Object.assign(M.steel.clone(), { side: THREE.DoubleSide });
     function rearRim(g) {
       const lip = new THREE.TorusGeometry(0.405, 0.024, 10, 56); lip.rotateY(Math.PI / 2); add(g, lip, M.polish, 0.33, 0, 0);
-      const dish = new THREE.CylinderGeometry(0.23, 0.4, 0.2, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polish, 0.23, 0, 0);
+      const dish = new THREE.CylinderGeometry(0.23, 0.4, 0.2, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, polishD, 0.23, 0, 0);
       const plate = new THREE.CylinderGeometry(0.23, 0.23, 0.02, 40); plate.rotateZ(Math.PI / 2); add(g, plate, M.polish, 0.13, 0, 0);
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; const n = new THREE.CylinderGeometry(0.02, 0.02, 0.04, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, 0.15, Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0, 0, 0, false); }
       const hub = new THREE.CylinderGeometry(0.13, 0.17, 0.2, 32); hub.rotateZ(-Math.PI / 2); add(g, hub, M.polish, 0.24, 0, 0);
       const cap = new THREE.CylinderGeometry(0.1, 0.13, 0.05, 32); cap.rotateZ(-Math.PI / 2); add(g, cap, M.cast, 0.36, 0, 0);
-      const barrel = new THREE.CylinderGeometry(0.4, 0.4, 0.66, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.alu, 0, 0, 0);
-      const back = new THREE.CircleGeometry(0.4, 40); back.rotateY(Math.PI / 2); add(g, back, M.steel, -0.2, 0, 0, 0, 0, 0, false);
+      const barrel = new THREE.CylinderGeometry(0.4, 0.4, 0.66, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, aluD, 0, 0, 0);
+      const back = new THREE.CircleGeometry(0.4, 40); back.rotateY(Math.PI / 2); add(g, back, steelD, -0.2, 0, 0, 0, 0, 0, false);
     }
     // front: ribbed steering tyre on a polished rim
     const tyreF = latheX([[0.2, -0.1], [0.24, -0.11], [0.31, -0.112], [0.35, -0.1], [RF - 0.004, -0.07], [RF, -0.055], [RF - 0.012, -0.04], [RF, -0.025],
       [RF - 0.012, -0.01], [RF, 0.005], [RF - 0.012, 0.02], [RF, 0.035], [RF - 0.012, 0.05], [RF, 0.06], [RF - 0.004, 0.075], [0.35, 0.1], [0.31, 0.112], [0.24, 0.11], [0.2, 0.1]], 48);
     function frontRim(g) {
       const lip = new THREE.TorusGeometry(0.2, 0.014, 8, 40); lip.rotateY(Math.PI / 2); add(g, lip, M.polish, 0.1, 0, 0);
-      const dish = new THREE.CylinderGeometry(0.1, 0.195, 0.07, 36, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polish, 0.07, 0, 0);
+      const dish = new THREE.CylinderGeometry(0.1, 0.195, 0.07, 36, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, polishD, 0.07, 0, 0);
+      // barrel bead to bead (out to the lug fronts' wider inner bead) and a plate across the dish's narrow end (it had
+      // neither: from inboard the eye went into the tyre's culled inside and out through the wheel, and round the hub)
+      const barrel = new THREE.CylinderGeometry(0.197, 0.197, 0.22, 40, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, polishD, -0.01, 0, 0);
+      const plate = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 32); plate.rotateZ(Math.PI / 2); add(g, plate, M.polish, 0.035, 0, 0);
       const hub = new THREE.CylinderGeometry(0.06, 0.09, 0.1, 24); hub.rotateZ(-Math.PI / 2); add(g, hub, M.polish, 0.06, 0, 0);
       for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; const n = new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, 0.05, Math.cos(a) * 0.11, Math.sin(a) * 0.11, 0, 0, 0, false); }
     }

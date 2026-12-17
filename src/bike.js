@@ -159,12 +159,14 @@
       const strip = add(body, rbox(0.14, 0.022, 0.03, 0.008), M.tail, xc, 0.5, 1.265, 0, 0, 0, false); strip.rotation.x = -0.5;
       add(body, rbox(0.012, 0.03, 0.05, 0.004), M.tail, xc + sx * 0.1, 0.44, 1.2, 0, 0, 0, false);      // side reflector
     }
-    // the rear fender over the tyre, the tail light and the plate
+    // the rear fender over the tyre, the tail light and the plate (drawn for the stock wheelbase's axle and stretched back
+    // with a longer swingarm - the turbo's 0.225 m: left where they were, its tyre stuck out through the fender's tail and the plate)
+    const fz = (z) => z + (zR - 0.8125) * clamp((z - 0.46) / 0.39, 0, 1);
     add(body, loft([{ z: 0.46, w: 0.12, yb: 0.62, yt: 0.7, n: 3 }, { z: 0.62, w: 0.14, yb: 0.66, yt: 0.76, n: 3 }, { z: 0.85, w: 0.145, yb: 0.68, yt: 0.78, n: 3 }, { z: 1.05, w: 0.14, yb: 0.64, yt: 0.75, n: 3 },
-      { z: 1.22, w: 0.13, yb: 0.54, yt: 0.68, n: 3 }, { z: 1.32, w: 0.11, yb: 0.44, yt: 0.58, n: 3 }, { z: 1.35, w: 0.09, yb: 0.4, yt: 0.5, n: 3 }]), M.paint, 0, 0, 0);
-    add(body, rbox(0.14, 0.035, 0.03, 0.01), M.tail, 0, 0.6, 1.285, -0.6, 0, 0, false);
-    add(body, rbox(0.19, 0.1, 0.008, 0.004), M.black, 0, 0.44, 1.36, -0.15, 0, 0);                        // plate bracket
-    add(body, rbox(0.17, 0.085, 0.004, 0.003), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.5 }), 0, 0.44, 1.365, -0.15, 0, 0);
+      { z: 1.22, w: 0.13, yb: 0.54, yt: 0.68, n: 3 }, { z: 1.32, w: 0.11, yb: 0.44, yt: 0.58, n: 3 }, { z: 1.35, w: 0.09, yb: 0.4, yt: 0.5, n: 3 }].map((q) => Object.assign(q, { z: fz(q.z) }))), M.paint, 0, 0, 0);
+    add(body, rbox(0.14, 0.035, 0.03, 0.01), M.tail, 0, 0.6, fz(1.285), -0.6, 0, 0, false);
+    add(body, rbox(0.19, 0.1, 0.008, 0.004), M.black, 0, 0.44, fz(1.36), -0.15, 0, 0);                        // plate bracket
+    add(body, rbox(0.17, 0.085, 0.004, 0.003), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.5 }), 0, 0.44, fz(1.365), -0.15, 0, 0);
 
     // ---------------------------------------------------------------- the front end: turns about the steering head
     const RAKE = 26 * Math.PI / 180, head = V3(0, 0.99, zF + 0.34);
@@ -242,27 +244,34 @@
 
     // ---------------------------------------------------------------- the wheels: one tyre drawn at each axle
     // (on the left wheel of each pair; the right ones are the physics' twins, nothing drawn)
-    // (the dual-sport knobbies - the off-road package: a slimmer carcass under rows of square knobs, three across the
-    // crown and four down the shoulders in turn, standing out to the road tyre's size. Merged into one mesh)
-    function knobbyGeo(R, W) {
-      const Rc = R - W * 0.42, r = W * 0.4, kh = 0.013, N = Math.round(2 * Math.PI * R / 0.048), pos = [], nrm = [];
+    // (the dual-sport knobbies - the off-road package: a slimmer carcass on the rim under rows of square knobs, three
+    // across the crown and four down the shoulders in turn, their tops out at the road tyre's size - the physics' radius,
+    // standing proud of it they sank into the road - and their feet sunk in the carcass. Merged into one mesh)
+    function knobbyGeo(R, W, rimR) {
+      const kh = 0.013, Ro = R - kh * 1.5, Rc = (Ro + rimR) / 2, a = W * 0.4, b = (Ro - rimR) / 2, N = Math.round(2 * Math.PI * R / 0.048), pos = [], nrm = [];
       for (let k = 0; k < N; k++) for (const ph of (k & 1 ? [-1.12, -0.38, 0.38, 1.12] : [-0.76, 0, 0.76])) {
-        const b = new THREE.BoxGeometry(W * 0.17, kh * 2, 0.026).toNonIndexed();
-        b.rotateZ(-ph); b.translate((r + kh * 0.5) * Math.sin(ph), Rc + (r + kh * 0.5) * Math.cos(ph), 0); b.rotateX(k * 2 * Math.PI / N);
-        pos.push(...b.attributes.position.array); nrm.push(...b.attributes.normal.array);
+        // (each square to the carcass's oval section where it sits)
+        const bx = new THREE.BoxGeometry(W * 0.17, kh * 2, 0.026).toNonIndexed(), nx = Math.sin(ph) / a, ny = Math.cos(ph) / b, nn = Math.hypot(nx, ny);
+        bx.rotateZ(-Math.atan2(nx, ny)); bx.translate(a * Math.sin(ph) + kh * 0.5 * nx / nn, Rc + b * Math.cos(ph) + kh * 0.5 * ny / nn, 0); bx.rotateX(k * 2 * Math.PI / N);
+        pos.push(...bx.attributes.position.array); nrm.push(...bx.attributes.normal.array);
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-      const carc = new THREE.TorusGeometry(Rc, r, 14, 40); carc.rotateY(Math.PI / 2);
+      const carc = new THREE.TorusGeometry(Rc, b, 14, 40); carc.rotateY(Math.PI / 2); carc.scale(a / b, 1, 1);
       return [carc, g];
     }
     function wheelGeo(g, R, W, rimR, front) {
-      const tyre = new THREE.TorusGeometry(R - W * 0.42, W * 0.46, 14, 40); tyre.rotateY(Math.PI / 2);
-      const stock = [add(g, tyre, M.rubber, 0, 0, 0)], pkg = knobbyGeo(R, W).map((k) => { const m = add(g, k, M.rubber, 0, 0, 0); m.visible = false; return m; });
-      add(g, new THREE.CylinderGeometry(rimR, rimR, W * 0.7, 32, 1, true).rotateZ(Math.PI / 2), M.black, 0, 0, 0);
-      // a black cast wheel, many thin spokes with their edges machined
+      // (the tyre from the rim's bead out to the tread at the physics' radius, an oval section W wide: a round one about
+      // the middle stood proud of the radius, swallowed the rim and ran the spokes into rubber - the 18 in rear looked a
+      // 13 in on a balloon tyre)
+      const tyre = new THREE.TorusGeometry((R + rimR) / 2, (R - rimR) / 2, 14, 40); tyre.rotateY(Math.PI / 2); tyre.scale(W / (R - rimR), 1, 1);
+      const stock = [add(g, tyre, M.rubber, 0, 0, 0)], pkg = knobbyGeo(R, W, rimR).map((k) => { const m = add(g, k, M.rubber, 0, 0, 0); m.visible = false; return m; });
+      // (the rim's barrel both sides - open and single-sided its far side vanished through the spokes - and its flanges)
+      add(g, new THREE.CylinderGeometry(rimR, rimR, W * 0.7, 32, 1, true).rotateZ(Math.PI / 2), M.blackD || (M.blackD = Object.assign(M.black.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
+      for (const sx of [-1, 1]) add(g, new THREE.TorusGeometry(rimR + 0.005, 0.007, 6, 40).rotateY(Math.PI / 2), M.black, sx * W * 0.35, 0, 0);
+      // a black cast wheel, many thin spokes with their edges machined, out to the rim
       const n = front ? 10 : 8;
       for (let k = 0; k < n; k++) {
-        const s = add(g, new THREE.BoxGeometry(0.02, rimR * 0.95, 0.022), M.black, 0, 0, 0); s.geometry.translate(0, rimR * 0.48, 0); s.rotation.x = k * 2 * Math.PI / n;
+        const s = add(g, new THREE.BoxGeometry(0.02, rimR * 0.9, 0.022), M.black, 0, 0, 0); s.geometry.translate(0, rimR * 0.55, 0); s.rotation.x = k * 2 * Math.PI / n;
         const e = add(g, new THREE.BoxGeometry(0.022, rimR * 0.85, 0.006), M.alu, 0.002, 0, 0); e.geometry.translate(0, rimR * 0.5, 0.012); e.rotation.x = k * 2 * Math.PI / n;
       }
       add(g, cylX(0.05, 0.05, 0.1, 16), M.alu, 0, 0, 0);
@@ -334,15 +343,21 @@
     }
 
     // ---------------------------------------------------------------- per frame
-    const _q = new THREE.Quaternion();
+    const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), AX = at(0, axle.y, axle.z);
     function afterWheels() {
-      // the front end turns about the raked steering head with the front wheel
-      _q.setFromAxisAngle(axis, wheels[0].corner.rotation.y);
+      // the front end turns about the raked steering head with the front wheel - and the wheel with it, about the same
+      // axis (turned about the vertical, the fork legs cut into the tyre with the bars turned). Turned th about the head
+      // a wheel points atan(tan th * cos RAKE) across the road: turned that much further, it points where the physics has it
+      _q.setFromAxisAngle(axis, Math.atan(Math.tan(wheels[0].corner.rotation.y) / Math.cos(RAKE)));
       front.quaternion.copy(_q);
       // (the wheels' travel from where the model was drawn: up the fork, and the swingarm swings)
       const dF = wheels[0].corner.position.y - (RF - cgH), dR = wheels[2].corner.position.y - (RR - cgH);
       slide.position.set(0, dF, dF * Math.tan(RAKE));
       swing.rotation.x = -(Math.asin(clamp((RR - pivot.y + dR) / swLen, -1, 1)) - swAng);
+      // (the front hub drawn where the fork's ends have it: back along the rake with the travel - straight up it left the
+      // fork ends behind and dropped the fender into the tyre - and swung about the head, not its own centre)
+      _a.copy(AX).add(_b.set(0, dF, dF * Math.tan(RAKE))); _b.copy(_a).applyQuaternion(_q).sub(_a); _b.z += dF * Math.tan(RAKE);
+      for (const w of [wheels[0], wheels[1]]) { w.corner.quaternion.copy(_q); w.corner.position.add(_b); }
     }
     function setRider(speed) { const down = Math.abs(speed) < 1.2; legsRide.visible = !down; legsDown.visible = down; }
     function setPaint(name) { const c = PAINTS[name]; if (c !== undefined) M.paint.color.setHex(c); }
@@ -358,7 +373,10 @@
       exhaustTips: tips, materials: M, headlights: spots, tailLens: [], mirrors: [],
       setPaint, setLights, setInteriorVisible,
       // (the off-road package's dual-sport knobbies - ccKnob - in place of the touring tyres)
-      setTires(front, rear) { for (const w of wheels) { const on = (w.front ? front : rear) === 'ccKnob'; for (const m of w.stock) m.visible = !on; for (const m of w.pkg) m.visible = on; } }, setTransmission: noop, drawCluster, drawScreen: noop, setChute: noop,
+      // (each wheel drawn at its tyre's own radius, as the physics runs it: the turbo's race slick, 0.315 m, on the stock
+      // bagger's 0.33 m hub height sank into the road drawn at 0.33)
+      setTires(front, rear) { const T = (root.HCVehicle && root.HCVehicle.TIRES) || {};
+        for (const w of wheels) { const n = w.front ? front : rear, on = n === 'ccKnob', r0 = w.front ? RF : RR; for (const m of w.stock) m.visible = !on; for (const m of w.pkg) m.visible = on; w.spin.scale.setScalar(((T[n] && T[n].radius) || r0) / r0); } }, setTransmission: noop, drawCluster, drawScreen: noop, setChute: noop,
       afterWheels, setRider, variant: 'bike', cls: VER,
     };
   }

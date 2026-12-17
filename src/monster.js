@@ -557,7 +557,9 @@
       const WIN1 = rr(ZC0 + 0.08, 2.12, ZD0 - 0.06, 2.82, 0.04), WIN2 = rr(ZD0 + 0.1, 2.15, ZD1 - 0.1, 2.84, 0.05);
       // the wheel openings: the box's a shallow notch over the back tyre as the photo has it, the cab's a rounded one over
       // the front - dark tubs behind both take the tyres when the suspension's compressed (they're mostly outboard)
-      const AR = [[zR - 0.55, YB0], [zR - 0.35, 1.78], [zR + 0.6, 1.78], [zR + 0.8, YB0]], AF = [zF - 0.63, zF + 0.65], AFY = 1.95;
+      // (both up to clear the tyre at full bump - ~1.97 m, 2.01 on the full-depth lugs, with the 16 psi tyre's deflection
+      // under the landing; the box's notch wider at its foot for the tyre there. They cut through it, 2-20 cm)
+      const AR = [[zR - 0.85, YB0], [zR - 0.55, 2.04], [zR + 0.6, 2.04], [zR + 0.85, YB0]], AF = [zF - 0.63, zF + 0.65], AFY = 2.02;
       // ---- the livery: one canvas a side over the cab and the box
       const liv = [0, 1].map(() => canvasTex(2048, 816, () => {}));
       function drawSide(c, left, paint) {
@@ -571,10 +573,10 @@
         for (let k = 0; k < 60; k++) { const x = Math.random() * w, y = Math.random() * h, r = 30 + Math.random() * 120, gr = g.createRadialGradient(x, y, 0, x, y, r);
           gr.addColorStop(0, `rgba(255,255,255,${0.02 + Math.random() * 0.04})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
         // the door's seams, the cab's lower edge
-        g.strokeStyle = dk(0.45); g.lineWidth = 4; g.strokeRect(...R(ZD0, 1.99, ZD1, 2.96));
+        g.strokeStyle = dk(0.45); g.lineWidth = 4; g.strokeRect(...R(ZD0, AFY + 0.04, ZD1, 2.96));
         g.fillStyle = dk(0.6); g.fillRect(...R(LZ0, YC0, ZC1, YC0 + 0.03));
         // ALLSTAR on a black plate under the door's window
-        { const [x, y, ww, hh] = R(ZD0 + 0.12, 1.98, ZD1 - 0.12, 2.1); g.fillStyle = '#0d0d0f'; g.fillRect(x, y, ww, hh);
+        { const [x, y, ww, hh] = R(ZD0 + 0.12, AFY + 0.02, ZD1 - 0.12, 2.13); g.fillStyle = '#0d0d0f'; g.fillRect(x, y, ww, hh);
           g.save(); g.translate(x + ww / 2, y + hh / 2); g.transform(1, 0, -0.2, 1, 0, 0); g.font = `italic 900 ${hh * 0.82}px Impact, "Arial Black", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.lineWidth = 4; g.strokeStyle = '#8a1014'; g.strokeText('ALLSTAR', 0, 2, ww * 0.94); g.fillStyle = '#f2f2ee'; g.fillText('ALLSTAR', 0, 2, ww * 0.94); g.restore();
           g.fillStyle = '#ffd21a'; star(g, x + ww * 0.08, y + hh * 0.5, hh * 0.3); }
@@ -613,10 +615,10 @@
             g.font = `bold ${px}px Georgia, "Times New Roman", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#3a1a08'; g.strokeText(txt, X(z), Y(y)); g.fillStyle = gr; g.fillText(txt, X(z), Y(y)); };
           const zc = (z0 + z1) / 2;
           gold('ALL STAR', zc, 2.66, 0.12 * S); cross(g, X(zc), Y(2.47), 0.09 * S); gold('FIRE DEPT.', zc, 2.29, 0.12 * S);
-          g.fillStyle = '#e0b23a'; g.beginPath(); g.arc(X(zc), Y(2.15), 0.045 * S, 0, 7); g.fill(); g.fillStyle = dk(0.6); g.beginPath(); g.arc(X(zc), Y(2.15), 0.03 * S, 0, 7); g.fill();
-          // (the gold flourish under it)
-          g.strokeStyle = '#e0b23a'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(zc - 0.4), Y(2.03)); g.bezierCurveTo(X(zc - 0.2), Y(1.95), X(zc - 0.1), Y(2.08), X(zc), Y(2.01));
-          g.bezierCurveTo(X(zc + 0.1), Y(2.08), X(zc + 0.2), Y(1.95), X(zc + 0.4), Y(2.03)); g.stroke(); }
+          g.fillStyle = '#e0b23a'; g.beginPath(); g.arc(X(zc), Y(2.2), 0.045 * S, 0, 7); g.fill(); g.fillStyle = dk(0.6); g.beginPath(); g.arc(X(zc), Y(2.2), 0.03 * S, 0, 7); g.fill();
+          // (the gold flourish under it - inside the panel, over the raised wheel opening)
+          g.strokeStyle = '#e0b23a'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(zc - 0.4), Y(2.12)); g.bezierCurveTo(X(zc - 0.2), Y(2.04), X(zc - 0.1), Y(2.17), X(zc), Y(2.1));
+          g.bezierCurveTo(X(zc + 0.1), Y(2.17), X(zc + 0.2), Y(2.04), X(zc + 0.4), Y(2.12)); g.stroke(); }
         // the white chevrons up the box's back corner
         g.save(); g.beginPath(); g.rect(...R(ZB1 - 0.16, YB0, ZB1, YBT - 0.05)); g.clip(); g.fillStyle = '#f4f4f0';
         for (let y = YB0; y < YBT; y += 0.2) { g.beginPath(); g.moveTo(X(ZB1 - 0.16), Y(y)); g.lineTo(X(ZB1 - 0.16), Y(y + 0.07)); g.lineTo(X(ZB1), Y(y + 0.2)); g.lineTo(X(ZB1), Y(y + 0.13)); g.closePath(); g.fill(); }
@@ -639,7 +641,7 @@
       for (const [k, sx] of [[0, -1], [1, 1]]) {
         add(cabG, sideGeo([[ZC0, YC0], [AF[0], YC0], [AF[0], AFY - 0.14], [AF[0] + 0.14, AFY], [AF[1] - 0.14, AFY], [AF[1], AFY - 0.14], [AF[1], YC0], [ZC1, YC0], [ZC1, YCR], [ZC0 + 0.045, YCR]], [WIN1, WIN2], sx, HC), livMat[k], 0, 0, 0);
         pipeTo(cabG, [[AF[0], YC0], [AF[0], AFY - 0.14], [AF[0] + 0.14, AFY], [AF[1] - 0.14, AFY], [AF[1], AFY - 0.14], [AF[1], YC0]].map(([z, y]) => V3(sx * (HC + 0.01), y, z)), 0.02, M.black);
-        add(cabG, new THREE.BoxGeometry(HC - 0.75, AFY + 0.25 - YC0, AF[1] - AF[0]), M.ftDark, sx * (0.73 + (HC - 0.75) / 2), (YC0 + AFY + 0.25) / 2, (AF[0] + AF[1]) / 2);
+        add(cabG, new THREE.BoxGeometry(HC - 0.75, AFY + 0.18 - YC0, AF[1] - AF[0]), M.ftDark, sx * (0.73 + (HC - 0.75) / 2), (YC0 + AFY + 0.18) / 2, (AF[0] + AF[1]) / 2);
         for (const W2 of [WIN1, WIN2]) { add(cabG, sideGeo(W2, [], sx, HC - 0.03), M.ftGlass, 0, 0, 0, 0, 0, 0, false); }
         // (the window frames: dark rubber)
         for (const W2 of [WIN1, WIN2]) add(cabG, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(W2.map(([z, y]) => V3(sx * (HC + 0.005), y, z)), true), 60, 0.015, 5, true), M.black, 0, 0, 0);
@@ -1138,8 +1140,12 @@
 
     // ---------------------------------------------------------------- wheels: 66x43.00-25 on beadlocks, planetary hubs
     // tyre carcass: tall rounded sidewalls bulging past the rim, a wide flat tread
-    const tyreGeo = latheX([[RRIM + 0.01, -0.5], [0.4, -0.54], [0.55, -0.545], [0.68, -0.535], [0.77, -0.505], [0.815, -0.46], [RT - 0.02, -0.39],
-      [RT - 0.02, 0.39], [0.815, 0.46], [0.77, 0.505], [0.68, 0.535], [0.55, 0.545], [0.4, 0.54], [RRIM + 0.01, 0.5]], 64);
+    // (d: how far the crown sits inside the physics' rolling radius - the lugs stand up out of it with their tips on it;
+    // built on top of it they stood 4 cm proud, the tyres sank into the road, and floated a slit over the carcass. The
+    // fire truck's low flotation bars on a carcass of their own, d 0)
+    const carcassGeo = (d) => latheX([[RRIM + 0.01, -0.5], [0.4, -0.54], [0.55, -0.545], [0.68, -0.535], [0.77 - d * 0.67, -0.505], [0.815 - d, -0.46], [RT - 0.02 - d, -0.39],
+      [RT - 0.02 - d, 0.39], [0.815 - d, 0.46], [0.77 - d * 0.67, 0.505], [0.68, 0.535], [0.55, 0.545], [0.4, 0.54], [RRIM + 0.01, 0.5]], 64);
+    const tyreGeo = carcassGeo(0.03), tyreFlot = FT ? carcassGeo(0) : null;
     // hand-cut paddle tread: chevron lugs across the crown and wrapping over the shoulders (mirrored for the left)
     // (deep: the off-road package's full-depth lugs - ~1 in taller, and the physics' rolling radius 2 cm bigger with them)
     function lugs(dir, deep) {
@@ -1147,18 +1153,18 @@
         // (the fire truck's flotation tyres: low bars curving across the crown, the shoulders smooth)
         const list = [], N = 24;
         for (let k = 0; k < N; k++) for (const side of [-1, 1]) {
-          for (const [o, a] of [[0.12, 0.25], [0.32, 0.5]]) { const b = new THREE.BoxGeometry(0.22, 0.025, 0.08); b.rotateY(-side * dir * a); b.translate(side * o, RT + 0.004, side * dir * (o - 0.1) * 0.6);
-            b.rotateX(k * Math.PI * 2 / N + (side > 0 ? Math.PI / N : 0)); list.push(b); }
+          for (const [o, a] of [[0.12, 0.25], [0.32, 0.5]]) { const b = new THREE.BoxGeometry(0.22, 0.025, 0.08); b.rotateY(-side * dir * a); b.translate(side * o, RT - 0.0125, 0);   // (swept round the tyre, not straight back off it: its end stood 3 cm proud)
+            b.rotateX(k * Math.PI * 2 / N + (side > 0 ? Math.PI / N : 0) + side * dir * (o - 0.1) * 0.6 / RT); list.push(b); }
         }
         return mergeGeos(list);
       }
-      const list = [], N = 34, lh = deep ? 0.075 : 0.055, ly = deep ? RT + 0.0225 : RT + 0.012;
+      const list = [], N = 34, lh = deep ? 0.075 : 0.055, ly = (deep ? RT + 0.02 : RT) - lh / 2;   // (tips on the rolling radius, roots in the carcass)
       for (let k = 0; k < N; k++) {
         const phi = k * Math.PI * 2 / N;
         for (const side of [-1, 1]) {
           const b = new THREE.BoxGeometry(0.46, lh, deep ? 0.12 : 0.1);
           b.rotateY(-side * dir * 0.38); b.translate(side * 0.25, ly, side * dir * 0.04);
-          const sh = new THREE.BoxGeometry(deep ? 0.14 : 0.12, deep ? 0.17 : 0.14, deep ? 0.12 : 0.1); sh.rotateZ(side * 0.75); sh.translate(side * (deep ? 0.51 : 0.5), RT - (deep ? 0.06 : 0.07), side * dir * 0.1);
+          const sh = new THREE.BoxGeometry(deep ? 0.14 : 0.12, deep ? 0.17 : 0.14, deep ? 0.12 : 0.1); sh.rotateZ(side * 0.75); sh.translate(side * (deep ? 0.51 : 0.5), RT - (deep ? 0.1 : 0.11), side * dir * 0.1);
           b.rotateX(phi + (side > 0 ? Math.PI / N : 0)); sh.rotateX(phi + (side > 0 ? Math.PI / N : 0)); list.push(b, sh);
         }
       }
@@ -1188,8 +1194,11 @@
       const ring = new THREE.TorusGeometry(RRIM + 0.02, 0.03, 10, 56); ring.rotateY(Math.PI / 2); add(g, ring, M.polish, 0.47, 0, 0);
       const bl = new THREE.CylinderGeometry(RRIM + 0.05, RRIM + 0.05, 0.05, 56, 1, true); bl.rotateZ(Math.PI / 2); add(g, bl, FT ? M.alu : M.black, 0.47, 0, 0);
       for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, n = new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6); n.rotateZ(Math.PI / 2); add(g, n, M.chrome, 0.5, Math.cos(a) * (RRIM + 0.035), Math.sin(a) * (RRIM + 0.035), 0, 0, 0, false); }
-      const dish = new THREE.CylinderGeometry(0.2, RRIM, 0.3, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polish, 0.33, 0, 0);
-      const barrel = new THREE.CylinderGeometry(RRIM, RRIM, 0.95, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.alu, 0, 0, 0);
+      // (the dish and the barrel both sides, as the fire truck's: single-sided, from outboard you look at their backs and
+      // they were culled - a see-through ring round the centre plate)
+      M.polishD = M.polishD || Object.assign(M.polish.clone(), { side: THREE.DoubleSide }); M.aluD = M.aluD || Object.assign(M.alu.clone(), { side: THREE.DoubleSide });
+      const dish = new THREE.CylinderGeometry(0.2, RRIM, 0.3, 48, 1, true); dish.rotateZ(Math.PI / 2); add(g, dish, M.polishD, 0.33, 0, 0);
+      const barrel = new THREE.CylinderGeometry(RRIM, RRIM, 0.95, 48, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, M.aluD, 0, 0, 0);
       const plate = new THREE.CylinderGeometry(0.2, 0.2, 0.02, 40); plate.rotateZ(Math.PI / 2); add(g, plate, M.polish, 0.2, 0, 0);
       const back = new THREE.CircleGeometry(RRIM, 40); back.rotateY(-Math.PI / 2); add(g, back, M.steel, -0.44, 0, 0, 0, 0, 0, false);
       // sidewall letters on the outside
@@ -1205,11 +1214,15 @@
       // (squash: the tyre flattens and bulges when a hard landing drives it past the end of the suspension's travel)
       const squash = new THREE.Group(); flip.add(squash);
       const spin = new THREE.Group(); squash.add(spin);
-      add(spin, tyreGeo, M.rubber, 0, 0, 0); rim(spin);
+      rim(spin);
       const lugS = add(spin, left ? lugL : lugR, M.rubber, 0, 0, 0), lugD = add(spin, left ? lugLD : lugRD, M.rubber, 0, 0, 0);
+      // (the carcass: the fire truck's flotation one rides with its bars, the lugged one with the full-depth lugs)
+      add(FT ? lugS : spin, FT ? tyreFlot : tyreGeo, M.rubber, 0, 0, 0); if (FT) add(lugD, tyreGeo, M.rubber, 0, 0, 0);
       lugD.visible = false;
       // planetary hub housing (steers with the wheel, doesn't spin)
       add(flip, cylX(0.2, 0.24, 0.3, 32), M.cast, 0.3, 0, 0);
+      // the knuckle at the axle's end: steers with the wheel too (left on the axle, at lock it swung into the tyre)
+      add(flip, cylX(0.16, 0.16, 0.3, 20), M.cast, -0.63, 0, 0);
       add(flip, cylX(0.14, 0.17, 0.1, 28), M.polish, 0.48, 0, 0);
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; add(flip, cylX(0.014, 0.014, 0.04, 6), M.chrome, 0.54, Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0, 0, 0, false); }
       wheels.push({ corner, flip, spin, squash, left, front: frontW, side, rt: RT, lugS, lugD });
@@ -1231,16 +1244,17 @@
     const axles = [];
     for (const zA of [zF, zR]) {
       const g = new THREE.Group(); dyn.add(g);
-      add(g, cylX(0.11, 0.11, 2 * HX - 0.95, 20), M.black, 0, 0, 0);                          // housing
+      // housing (it stops 0.78 m in from each hub, where the knuckle starts: the wheel steers about its own centre, and any
+      // further out the housing's end swings into the tyre's inner sidewall at full lock - ~0.66 rad on the inside wheel)
+      add(g, cylX(0.11, 0.11, 2 * HX - 1.56, 20), M.black, 0, 0, 0);
       add(g, new THREE.SphereGeometry(0.27, 24, 16), M.black, 0.12, -0.02, 0).scale.set(0.8, 1, 1);   // centre section
       add(g, cylX(0.2, 0.2, 0.06, 24), M.cast, 0.02, -0.02, 0);
       add(g, cylX(0.08, 0.13, 0.2, 16), M.cast, 0.12, 0, zA < 0 ? 0.28 : -0.28).rotation.set(0, Math.PI / 2, 0);   // pinion snout
-      for (const sx of [-1, 1]) add(g, cylX(0.16, 0.16, 0.14, 20), M.cast, sx * (HX - 0.55), 0, 0);   // hub ends
       const front = zA < 0, dir = front ? 1 : -1;                                              // chassis side of the axle
       const links = [], shocks = [];
       for (const sx of [-1, 1]) {
-        // lower link (long) and upper link, both forward/back from the axle to the frame
-        links.push({ rod: makeRod(M.chassis, 0.04), ax: V3(sx * 0.62, -0.12, 0), ch: V3(sx * CX, RY, zA + dir * 1.35) });
+        // lower link (long) and upper link, both forward/back from the axle to the frame (on the housing, inboard of its end)
+        links.push({ rod: makeRod(M.chassis, 0.04), ax: V3(sx * 0.55, -0.12, 0), ch: V3(sx * CX, RY, zA + dir * 1.35) });
         links.push({ rod: makeRod(M.chassis, 0.032), ax: V3(sx * 0.3, 0.2, 0), ch: V3(sx * CX * 0.6, 1.35, zA + dir * 1.0) });
         // two coil-overs and a bypass shock per side, from the axle up to the frame's shock tower
         for (const [ox, oz, col] of [[0.86, -0.12, M.blue], [0.86, 0.12, M.blue], [0.72, 0, M.red]]) {

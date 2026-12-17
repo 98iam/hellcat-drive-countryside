@@ -260,7 +260,8 @@
       const tex = shoeTex(), tm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0.5, side: THREE.DoubleSide });
       add(corner, beltGeo(hl, RW), tm, 0, 0, 0);
       // (the frame inside the belt, its side plates, the sprockets' hubs and a run of rollers along the bottom)
-      add(corner, stadium(hl, RW - 0.36, BW - 0.3), M.dark, 0, 0, 0);
+      // (the frame out to the belt's inner skin: smaller, a slit ran the length of the unit top and bottom you could see through)
+      add(corner, stadium(hl, RW - BT - 0.01, BW - 0.3), M.dark, 0, 0, 0);
       for (const sx of [-1, 1]) add(corner, stadium(hl + 0.2, RW - 0.5, 0.12), M.rusty, sx * (BW / 2 + 0.07), 0, 0);
       const hubs = [];
       for (const zz of [-hl, hl]) for (const sx of [-1, 1]) {
@@ -269,7 +270,10 @@
         for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; add(hg, cylX(0.09, 0.09, 0.22, 8), M.dark, 0, Math.cos(a) * 0.5, Math.sin(a) * 0.5); }
       }
       for (let zz = -hl + 1.4; zz < hl - 1.2; zz += 1.6) for (const sx of [-1, 1]) add(corner, cylX(0.32, 0.32, 0.1, 14), M.steel, sx * (BW / 2 + 0.15), -RW + 0.75, zz);
-      units.push({ tex, hubs, travel: 0, prev: null, i, left });
+      // (the yoke it hangs and steers from: a post up each side, outboard of the belt, from the side plates to the belly -
+      // drawn each frame to the belly as the unit rides up and down; without it the units floated under the hull)
+      const posts = [-1, 1].map((sx) => add(corner, new THREE.BoxGeometry(0.3, 1, 0.7).translate(0, 0.5, 0), M.dark, sx * (BW / 2 + 0.2), 0.2, 0));
+      units.push({ tex, hubs, posts, travel: 0, prev: null, i, left });
       wheels.push({ corner, flip, spin, left, front, side, stock: [], pkg: [] });
     }
     const steerG = new THREE.Group(); body.add(steerG);
@@ -282,7 +286,10 @@
         if (u.prev !== null) { let d = a - u.prev; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; u.travel += d * RW; }
         u.prev = a;
         u.tex.offset.x = -u.travel / PITCH;
-        for (const h of u.hubs) h.rotation.x = -u.travel / 0.75;
+        // (the sprockets turn as the belt's inner skin they drive - not as 0.75 m wheels rolling on it)
+        for (const h of u.hubs) h.rotation.x = -u.travel / (RW - BT);
+        // (the belly is 3.6 m up the model)
+        for (const p of u.posts) p.scale.y = Math.max(0.05, 3.6 - cgH - w.corner.position.y - 0.2);
       }
     }
     function setPaint(name) { const c = PAINTS[name]; if (c === undefined) return; M.hull.color.setHex(c); M.plate.color.setHex(c); }

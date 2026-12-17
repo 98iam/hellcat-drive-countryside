@@ -159,9 +159,12 @@
     }
     const dyn = new THREE.Group(); rootG.add(dyn);
     // ends: V3 in model space (chassis) or { w: i, o: V3 } (off wheel i's hub) or { w: [i, j], t, o } (along an axle)
+    // or { arm: [end, end], t, o } (along a link, e.g. a shock's foot on an A-arm)
     function mkRod(mat, r) { const m = new THREE.Mesh(tubeUnit, mat); m.userData.r = r; m.castShadow = true; dyn.add(m); return m; }
     function link(mat, r, A, B) { const m = mkRod(mat, r); rods.push({ m, A, B }); return m; }
+    const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3();
     function endPos(e, out) {
+      if (e.arm) { endPos(e.arm[0], _p1); endPos(e.arm[1], _p2); return out.copy(_p1).lerp(_p2, e.t).add(e.o); }
       if (e.isVector3) return out.copy(e).add(V3(0, -cgH, zOff));
       if (Array.isArray(e.w)) { const a = wheels[e.w[0]].corner.position, b = wheels[e.w[1]].corner.position; return out.copy(a).lerp(b, e.t).add(e.o); }
       return out.copy(wheels[e.w].corner.position).add(e.o);
@@ -422,24 +425,27 @@
         eye = V3(-0.42, d.head.y - 0.01, d.head.z - 0.08);
       }
       // wheels: 39 in desert tyres (interlocking blocks) on black 17 in beadlocks with red rings
+      // (every tread's tops on the physics' rolling radius, the carcass sunk by the tread's depth under them - built on
+      // top of it the blocks, paddles and ribs stood 1.5-3.5 cm proud and the tyres sank into the ground)
       const TW = 0.343, rimR = 0.216;
-      const tyG = carcass(RF, TW, rimR), trG = blocks(RF, TW, 30, [[0, 0.3, 0.55, 0], [0.3, 0.28, 0.5, 0.5], [-0.3, 0.28, 0.5, 0.5], [0.47, 0.12, 0.45, 0], [-0.47, 0.12, 0.45, 0]], 0.022, 1);
+      const tyG = carcass(RF - 0.018, TW, rimR), trG = blocks(RF - 0.018, TW, 30, [[0, 0.3, 0.55, 0], [0.3, 0.28, 0.5, 0.5], [-0.3, 0.28, 0.5, 0.5], [0.47, 0.12, 0.45, 0], [-0.47, 0.12, 0.45, 0]], 0.022, 1);
       // (the sand tyres: a smooth carcass with 16 rubber paddles across it on the back, three ribs round the fronts)
-      const PW = 0.38, tyP = carcass(RR, PW, rimR);
-      const padT = []; for (let k = 0; k < 16; k++) { const b = new THREE.BoxGeometry(PW * 0.92, 0.04, 0.03); b.translate(0, RR + 0.016, 0); b.rotateX(k * Math.PI * 2 / 16); padT.push(b); }
-      const padTG = mergeGeos(padT), tyRib = carcass(RF, 0.3, rimR);
-      const ribT = []; for (const ox of [-0.32, 0, 0.32]) { const t = new THREE.TorusGeometry(RF + 0.004, 0.013, 6, 56); t.rotateY(Math.PI / 2); t.translate(ox * 0.3, 0, 0); ribT.push(t); }
+      const PW = 0.38, tyP = carcass(RR - 0.034, PW, rimR);
+      const padT = []; for (let k = 0; k < 16; k++) { const b = new THREE.BoxGeometry(PW * 0.92, 0.04, 0.03); b.translate(0, RR - 0.02, 0); b.rotateX(k * Math.PI * 2 / 16); padT.push(b); }
+      const padTG = mergeGeos(padT), tyRib = carcass(RF - 0.017, 0.3, rimR);
+      const ribT = []; for (const ox of [-0.32, 0, 0.32]) { const t = new THREE.TorusGeometry(RF - 0.013, 0.013, 6, 56); t.rotateY(Math.PI / 2); t.translate(ox * 0.3, 0, 0); ribT.push(t); }
       const ribTG = mergeGeos(ribT);
       // (the 40 in mud-terrains: 13 mm taller, big open lugs two across and staggered, shoulder lugs out over the
       // sidewalls, deep voids between)
-      const RM = RF + 0.013, tyM = carcass(RM - 0.022, TW, rimR), trM = blocks(RM - 0.022, TW, 18, [[-0.25, 0.4, 0.5, 0], [0.25, 0.4, 0.5, 0.5], [-0.49, 0.16, 0.42, 0.5], [0.49, 0.16, 0.42, 0]], 0.04, 1);
+      const RM = RF + 0.013, tyM = carcass(RM - 0.036, TW, rimR), trM = blocks(RM - 0.036, TW, 18, [[-0.25, 0.4, 0.5, 0], [0.25, 0.4, 0.5, 0.5], [-0.49, 0.16, 0.42, 0.5], [0.49, 0.16, 0.42, 0]], 0.04, 1);
       makeWheels((w, R) => {
         w.stock.push(add(w.spin, tyG, M.rubber, 0, 0, 0), add(w.spin, trG, M.rubber, 0, 0, 0));
         if (w.front) w.pkg.push(add(w.spin, tyRib, M.rubber, 0, 0, 0), add(w.spin, ribTG, M.rubber, 0, 0, 0));
         else w.pkg.push(add(w.spin, tyP, M.rubber, 0, 0, 0), add(w.spin, padTG, M.rubber, 0, 0, 0));
         w.knob.push(add(w.spin, tyM, M.rubber, 0, 0, 0), add(w.spin, trM, M.rubber, 0, 0, 0));
         for (const m of w.pkg.concat(w.knob)) m.visible = false;
-        add(w.spin, cylX(rimR, rimR, TW * 0.85, 40, true), M.black, 0, 0, 0);
+        // (the barrel both sides: single-sided its inside vanished seen from inboard, a window through the hollow tyre)
+        add(w.spin, cylX(rimR, rimR, TW * 0.85, 40, true), M.blackD || (M.blackD = Object.assign(M.black.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
         add(w.spin, cylX(rimR * 0.98, rimR * 0.98, 0.02, 40), M.gloss, TW * 0.3, 0, 0);
         const ring = new THREE.TorusGeometry(rimR - 0.01, 0.022, 10, 48); ring.rotateY(Math.PI / 2); add(w.spin, ring, M.red, TW * 0.36, 0, 0);
         for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; add(w.spin, cylX(0.008, 0.008, 0.02, 6), M.chrome, TW * 0.38, Math.cos(a) * (rimR - 0.01), Math.sin(a) * (rimR - 0.01), 0, 0, 0, false); }
@@ -455,10 +461,13 @@
         link(M.chassis, 0.03, V3(sx * 0.42, 0.8, zF + 0.28), { w: i, o: V3(-sx * 0.1, -0.12, 0) });
         link(M.chassis, 0.025, V3(sx * 0.5, 1.12, zF - 0.2), { w: i, o: V3(-sx * 0.12, 0.16, 0) });
         link(M.chassis, 0.025, V3(sx * 0.5, 1.12, zF + 0.2), { w: i, o: V3(-sx * 0.12, 0.16, 0) });
-        shock(V3(sx * 0.6, 1.38, zF - 0.08), { w: i, o: V3(-sx * 0.36, -0.08, -0.08) }, M.red, true, 0.04);
-        shock(V3(sx * 0.6, 1.38, zF + 0.1), { w: i, o: V3(-sx * 0.3, -0.08, 0.1) }, M.polish, false, 0.032);
+        // (the shocks down onto the lower arm - hung off the hub they ended 10-15 cm under it, in the air)
+        const arm = [V3(sx * 0.42, 0.8, zF), { w: i, o: V3(-sx * 0.1, -0.12, 0) }];
+        shock(V3(sx * 0.6, 1.38, zF - 0.08), { arm, t: 0.55, o: V3(0, 0.03, -0.08) }, M.red, true, 0.04);
+        shock(V3(sx * 0.6, 1.38, zF + 0.1), { arm, t: 0.65, o: V3(0, 0.03, 0.1) }, M.polish, false, 0.032);
       }
-      { const ax = new THREE.Group(); dyn.add(ax); add(ax, cylX(0.07, 0.07, 2 * HXR - 0.3, 18), M.black, 0, 0, 0); add(ax, new THREE.SphereGeometry(0.17, 20, 14), M.black, 0.1, -0.02, 0).scale.set(0.8, 1, 1);
+      // (the housing out to the hubs' discs - it stopped short, in the wheel's barrel)
+      { const ax = new THREE.Group(); dyn.add(ax); add(ax, cylX(0.07, 0.07, 2 * HXR - 0.06, 18), M.black, 0, 0, 0); add(ax, new THREE.SphereGeometry(0.17, 20, 14), M.black, 0.1, -0.02, 0).scale.set(0.8, 1, 1);
         rearAxle = ax;
         for (const sx of [-1, 1]) {
           link(M.chassis, 0.03, V3(sx * 0.42, 0.78, zR - 1.25), { w: [2, 3], t: sx < 0 ? 0.3 : 0.7, o: V3(0, -0.1, 0) });
@@ -581,26 +590,30 @@
       // sand fronts in the off-road package
       const fW = 0.145, rW = 0.235;
       const rim = (g, R, W, rimR) => {
-        add(g, cylX(rimR, rimR, W * 0.85, 36, true), M.polish, 0, 0, 0);
+        // (the barrel both sides: single-sided its inside vanished, seen from inboard and between the spokes)
+        add(g, cylX(rimR, rimR, W * 0.85, 36, true), M.polishD || (M.polishD = Object.assign(M.polish.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
         add(g, cylX(rimR * 0.35, rimR * 0.4, 0.05, 24), M.polish, W * 0.28, 0, 0);
         for (let k = 0; k < 5; k++) { const sp = add(g, rbox(0.03, rimR * 0.95, 0.06, 0.012), M.polish, W * 0.26, 0, 0); sp.rotation.x = k * 2 * Math.PI / 5; sp.geometry.translate(0, rimR * 0.48, 0); }
         add(g, cylX(rimR * 0.97, rimR * 0.97, 0.01, 36), M.black, -W * 0.1, 0, 0);
         const lip = new THREE.TorusGeometry(rimR, 0.01, 8, 40); lip.rotateY(Math.PI / 2); add(g, lip, M.polish, W * 0.42, 0, 0);
       };
-      const tyF = carcass(RF, fW, 0.19), trF = blocks(RF, fW, 60, [[0, 0.16, 0.8, 0], [0.3, 0.16, 0.8, 0], [-0.3, 0.16, 0.8, 0]], 0.008, 0);
-      const tyR = carcass(RR, rW, 0.19), trR = blocks(RR, rW, 40, [[0.2, 0.3, 0.55, 0], [-0.2, 0.3, 0.55, 0.5], [0.44, 0.14, 0.5, 0.25], [-0.44, 0.14, 0.5, 0.75]], 0.01, 1);
+      // (the treads' tops on the physics' rolling radius, the carcass sunk under them by the tread's depth - the rib
+      // fronts drew the stock front's 0.335 m carcass on a 0.3 m tyre and sank ~5 cm)
+      const tyF = carcass(RF - 0.004, fW, 0.19), trF = blocks(RF - 0.004, fW, 60, [[0, 0.16, 0.8, 0], [0.3, 0.16, 0.8, 0], [-0.3, 0.16, 0.8, 0]], 0.008, 0);
+      const tyR = carcass(RR - 0.006, rW, 0.19), trR = blocks(RR - 0.006, rW, 40, [[0.2, 0.3, 0.55, 0], [-0.2, 0.3, 0.55, 0.5], [0.44, 0.14, 0.5, 0.25], [-0.44, 0.14, 0.5, 0.75]], 0.01, 1);
       // (the package: rear paddles - a smooth carcass with rubber paddles across it - and ribbed sand fronts)
-      const pRR = 0.381, pW = 0.28, tyP = carcass(pRR, pW, 0.19);
-      const pad = []; for (let k = 0; k < 14; k++) { const b = new THREE.BoxGeometry(pW * 0.9, 0.03, 0.022); b.translate(0, pRR + 0.012, 0); b.rotateX(k * Math.PI * 2 / 14); pad.push(b); }
+      const pRR = 0.381, pW = 0.28, tyP = carcass(pRR - 0.024, pW, 0.19);
+      const pad = []; for (let k = 0; k < 14; k++) { const b = new THREE.BoxGeometry(pW * 0.9, 0.03, 0.022); b.translate(0, pRR - 0.015, 0); b.rotateX(k * Math.PI * 2 / 14); pad.push(b); }
       const padG = mergeGeos(pad);
-      const ribF = []; for (const ox of [-0.33, 0, 0.33]) { const t = new THREE.TorusGeometry(RF + 0.004, 0.009, 6, 48); t.rotateY(Math.PI / 2); t.translate(ox * fW, 0, 0); ribF.push(t); }
+      const rbR = 0.3, rbW = 0.15, tyRb = carcass(rbR - 0.01, rbW, 0.19);                     // 24x6-12
+      const ribF = []; for (const ox of [-0.33, 0, 0.33]) { const t = new THREE.TorusGeometry(rbR - 0.009, 0.009, 6, 48); t.rotateY(Math.PI / 2); t.translate(ox * rbW, 0, 0); ribF.push(t); }
       const ribG = mergeGeos(ribF);
       // (the other package: off-road knobbies, 27x8.50-15 / 31x10.50R15 - big staggered blocks, shoulder lugs down the sides)
       const kF = 0.2, kRR = 0.39, kR = 0.267;
-      const tyKF = carcass(0.327, kF, 0.19), trKF = blocks(0.327, kF, 26, [[0.22, 0.34, 0.5, 0], [-0.22, 0.34, 0.5, 0.5], [0.47, 0.12, 0.45, 0.25], [-0.47, 0.12, 0.45, 0.75]], 0.018, 1);
+      const tyKF = carcass(0.331, kF, 0.19), trKF = blocks(0.331, kF, 26, [[0.22, 0.34, 0.5, 0], [-0.22, 0.34, 0.5, 0.5], [0.47, 0.12, 0.45, 0.25], [-0.47, 0.12, 0.45, 0.75]], 0.018, 1);
       const tyKR = carcass(kRR - 0.018, kR, 0.19), trKR = blocks(kRR - 0.018, kR, 28, [[0.22, 0.34, 0.5, 0], [-0.22, 0.34, 0.5, 0.5], [0.47, 0.12, 0.45, 0.25], [-0.47, 0.12, 0.45, 0.75]], 0.022, 1);
       makeWheels((w, R) => {
-        if (w.front) { w.stock.push(add(w.spin, tyF, M.rubber, 0, 0, 0), add(w.spin, trF, M.rubber, 0, 0, 0)); w.pkg.push(add(w.spin, tyF, M.rubber, 0, 0, 0), add(w.spin, ribG, M.rubber, 0, 0, 0)); rim(w.spin, R, fW, 0.19);
+        if (w.front) { w.stock.push(add(w.spin, tyF, M.rubber, 0, 0, 0), add(w.spin, trF, M.rubber, 0, 0, 0)); w.pkg.push(add(w.spin, tyRb, M.rubber, 0, 0, 0), add(w.spin, ribG, M.rubber, 0, 0, 0)); rim(w.spin, R, fW, 0.19);
           w.knob.push(add(w.spin, tyKF, M.rubber, 0, 0, 0), add(w.spin, trKF, M.rubber, 0, 0, 0)); }
         else { w.stock.push(add(w.spin, tyR, M.rubber, 0, 0, 0), add(w.spin, trR, M.rubber, 0, 0, 0)); w.pkg.push(add(w.spin, tyP, M.rubber, 0, 0, 0), add(w.spin, padG, M.rubber, 0, 0, 0)); rim(w.spin, R, rW, 0.19);
           w.knob.push(add(w.spin, tyKR, M.rubber, 0, 0, 0), add(w.spin, trKR, M.rubber, 0, 0, 0)); }
@@ -614,14 +627,15 @@
       for (const sx of [-1, 1]) tubeAB(model, V3(sx * 0.42, 0.4, bz), V3(sx * 0.42, 0.84, bz + 0.02), 0.028, M.black);
       for (const i of [0, 1]) {
         const sx = i === 0 ? -1 : 1;
-        link(M.black, 0.022, V3(sx * 0.48, 0.5, bz), { w: i, o: V3(-sx * 0.09, 0.07, 0) });
-        link(M.black, 0.022, V3(sx * 0.48, 0.4, bz), { w: i, o: V3(-sx * 0.09, -0.06, 0) });
+        // (the arms, the rear trailing arms and the axle shafts all end on the drum's inner face - they stopped 3-6 cm short)
+        link(M.black, 0.022, V3(sx * 0.48, 0.5, bz), { w: i, o: V3(-sx * 0.06, 0.07, 0) });
+        link(M.black, 0.022, V3(sx * 0.48, 0.4, bz), { w: i, o: V3(-sx * 0.06, -0.06, 0) });
         shock(V3(sx * 0.42, 0.84, bz + 0.02), { w: i, o: V3(-sx * 0.14, -0.02, -0.08) }, M.yellow, true, 0.026);
       }
       for (const i of [2, 3]) {
         const sx = i === 2 ? -1 : 1;
-        link(M.black, 0.03, V3(sx * 0.52, 0.34, 0.55), { w: i, o: V3(-sx * 0.12, -0.02, 0) });
-        link(M.black, 0.022, V3(sx * 0.16, 0.38, zR), { w: i, o: V3(-sx * 0.1, 0, 0) });
+        link(M.black, 0.03, V3(sx * 0.52, 0.34, 0.55), { w: i, o: V3(-sx * 0.06, -0.02, 0) });
+        link(M.black, 0.022, V3(sx * 0.16, 0.38, zR), { w: i, o: V3(-sx * 0.06, 0, 0) });
         shock(V3(sx * 0.42, 0.92, 0.92), { w: i, o: V3(-sx * 0.16, 0.02, -0.12) }, LS ? M.red : M.yellow, true, 0.028);
       }
       // the lamps' beams
