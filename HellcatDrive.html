@@ -5848,8 +5848,8 @@
     for (let r = Math.ceil(base / 1000) * 1000; r <= maxRpm + 1000; r += 1000) if (r > base) c.push([r, kW * 1000 / (r * Math.PI / 30) / LBFT]);
     return c;
   };
-  // Couch Car: a three-seat leather sofa on a hidden tube chassis, four 13 in wheels tucked under it, a 1.6 L turbo triple
-  // built like a drag engine (~850 hp on 40 psi and E85) under the seat with its three pipes out of the right arm, a
+  // Couch Car: half a leather sofa on a tube chassis, four 13 in wheels tucked under it, a 1.6 L turbo triple
+  // built like a drag engine (~850 hp on 40 psi and E85) in the open where the sofa's right half was cut away, a big single turbo over its headers, a
   // sequential 5-speed with a quickshifter and a locked diff. ~190 mph (the game's figure) is where 850 hp runs out
   // against a sofa's drag - which at that speed is over its own weight: the game's 300 kg couch could never push it
   // (its rear tyres just spin at ~150); with the engine, frame and driver it's 520 kg. On a 1.3 m wheelbase it is as
@@ -13623,21 +13623,87 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       M.pipe = new THREE.MeshStandardMaterial({ color: 0xa87a52, roughness: 0.55 });   // the lighter piping on the leather
       M.plate = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.35, metalness: 0.3 });
       const z0 = -0.4, z1 = 0.4, D = z1 - z0;
-      // base between the arms, two seat cushions, the backrest and two back cushions (tilted back a little)
-      add(body, rbox(1.64, 0.22, D, 0.05), M.paint, 0, 0.4, 0);
-      for (const sx of [-1, 1]) add(body, rbox(0.8, 0.14, 0.6, 0.065), M.paint, sx * 0.405, 0.575, -0.09);
-      add(body, rbox(1.64, 0.56, 0.2, 0.06), M.paint, 0, 0.74, 0.3, 0.12, 0, 0);
-      for (const sx of [-1, 1]) add(body, rbox(0.78, 0.4, 0.14, 0.07), M.paint, sx * 0.405, 0.8, 0.17, 0.12, 0, 0);
-      // arms, rolled over at the top, with the piping down their fronts and along the top
-      for (const sx of [-1, 1]) {
-        add(body, rbox(0.22, 0.4, D, 0.06), M.paint, sx * 0.93, 0.49, 0);
-        add(body, cylZ(0.115, 0.115, D - 0.02, 20), M.paint, sx * 0.93, 0.69, 0);
-        add(body, cylZ(0.12, 0.12, 0.014, 20), M.pipe, sx * 0.93, 0.69, z0 + 0.004);
-        add(body, new THREE.BoxGeometry(0.018, 0.4, 0.014), M.pipe, sx * 0.93, 0.47, z0 - 0.002);
-      }
-      add(body, new THREE.BoxGeometry(0.014, 0.4, 0.02), M.pipe, 0, 0.8, 0.105, 0.12, 0, 0);   // the seam between the back cushions
+      // the driver's half of the sofa: base, seat cushion, backrest and back cushion (tilted back a little), its arm rolled
+      // over at the top with the piping down its front and along the top. The other half's cut away - the engine sits
+      // there in the open, where the passenger used to
+      add(body, rbox(0.84, 0.22, D, 0.05), M.paint, -0.4, 0.4, 0);
+      add(body, rbox(0.8, 0.14, 0.6, 0.065), M.paint, -0.405, 0.575, -0.09);
+      add(body, rbox(0.84, 0.56, 0.2, 0.06), M.paint, -0.4, 0.74, 0.3, 0.12, 0, 0);
+      add(body, rbox(0.78, 0.4, 0.14, 0.07), M.paint, -0.405, 0.8, 0.17, 0.12, 0, 0);
+      add(body, rbox(0.22, 0.4, D, 0.06), M.paint, -0.93, 0.49, 0);
+      add(body, cylZ(0.115, 0.115, D - 0.02, 20), M.paint, -0.93, 0.69, 0);
+      add(body, cylZ(0.12, 0.12, 0.014, 20), M.pipe, -0.93, 0.69, z0 + 0.004);
+      add(body, new THREE.BoxGeometry(0.018, 0.4, 0.014), M.pipe, -0.93, 0.47, z0 - 0.002);
+      // (the cut edge finished off with piping, up the base's end and the backrest's)
+      add(body, new THREE.BoxGeometry(0.014, 0.2, D - 0.04), M.pipe, 0.022, 0.4, 0);
+      add(body, new THREE.BoxGeometry(0.014, 0.52, 0.16), M.pipe, 0.022, 0.74, 0.3, 0.12, 0, 0);
       // a fabric skirt round the base
-      add(body, new THREE.BoxGeometry(2.08, 0.04, D + 0.02), M.pipe, 0, 0.3, 0);
+      add(body, new THREE.BoxGeometry(1.06, 0.04, D + 0.02), M.pipe, -0.51, 0.3, 0);
+
+      // ---- the 1.6 L turbo triple, lengthways on a cradle across the rails, the gearbox behind it down onto the rear axle's
+      // diff. Exhaust side out: three headers into a big single turbo hung over them - a 4.5 in compressor inlet facing
+      // forwards, open, its wheel spinning up with the boost - the charge pipe back over the head to the plenum on the inboard
+      // side, the downpipe out the back past the rear tyre, and the wastegate's screamer pipe straight up
+      M.cast = new THREE.MeshStandardMaterial({ color: 0x8e9196, roughness: 0.45, metalness: 0.6 });
+      M.iron = new THREE.MeshStandardMaterial({ color: 0x3c3836, roughness: 0.75, metalness: 0.5 });
+      M.vc = new THREE.MeshStandardMaterial({ color: 0xb3161b, roughness: 0.72, metalness: 0.15 });           // crinkle red
+      M.header = new THREE.MeshStandardMaterial({ color: 0x9a8670, roughness: 0.32, metalness: 0.85 });        // heat-tinted stainless
+      M.polishD = M.polishD || new THREE.MeshStandardMaterial({ color: 0xd0d3d8, roughness: 0.22, metalness: 0.8, side: THREE.DoubleSide });
+      M.hose = new THREE.MeshStandardMaterial({ color: 0x1f5fd0, roughness: 0.55 });                            // silicone couplers
+      const EX = 0.43;
+      for (const zz of [-0.2, 0.2]) tubeAB(body, V3(0.02, 0.24, zz), V3(0.62, 0.24, zz), 0.02, M.black);
+      add(body, rbox(0.26, 0.09, 0.46, 0.02), M.black, EX, 0.3, 0);                                            // sump
+      add(body, rbox(0.3, 0.24, 0.5, 0.025), M.cast, EX, 0.465, 0);                                            // block
+      for (const zz of [-0.15, 0, 0.15]) for (const sx of [-1, 1]) add(body, new THREE.BoxGeometry(0.012, 0.2, 0.025), M.cast, EX + sx * 0.153, 0.46, zz);
+      add(body, rbox(0.27, 0.12, 0.48, 0.02), M.cast, EX, 0.645, 0);                                           // head
+      add(body, rbox(0.22, 0.07, 0.44, 0.03), M.vc, EX, 0.74, 0);                                              // cam cover
+      for (const zz of [-0.15, 0, 0.15]) add(body, rbox(0.05, 0.06, 0.05, 0.01), M.black, EX, 0.795, zz);       // coil packs
+      tubeAB(body, V3(EX - 0.04, 0.805, -0.2), V3(EX - 0.04, 0.805, 0.2), 0.008, M.black);
+      add(body, rbox(0.26, 0.3, 0.04, 0.02), M.black, EX, 0.52, -0.27);                                        // timing cover
+      add(body, cylZ(0.07, 0.07, 0.035, 24), M.steel, EX, 0.38, -0.3);                                         // crank pulley
+      add(body, cylZ(0.13, 0.11, 0.1, 24), M.cast, EX, 0.44, 0.3);                                             // bellhousing
+      add(body, rbox(0.2, 0.18, 0.22, 0.03), M.cast, EX, 0.37, 0.45);                                          // sequential box
+      add(body, new THREE.SphereGeometry(0.1, 16, 12), M.cast, EX, 0.26, zR);                                  // diff, on the axle
+      // the plenum and its three runners on the inboard side, the throttle body at its front
+      add(body, rbox(0.08, 0.12, 0.44, 0.03), M.polishD, 0.225, 0.69, 0);
+      for (const zz of [-0.15, 0, 0.15]) tubeAB(body, V3(0.24, 0.67, zz), V3(0.3, 0.64, zz), 0.026, M.polishD);
+      add(body, cylZ(0.042, 0.042, 0.06, 20), M.black, 0.225, 0.7, -0.25);
+      // headers: from the ports out and up into the collector under the turbine
+      const TB = V3(0.78, 0.79, 0.02);                                                                           // turbo axis centre
+      for (const zz of [-0.16, 0, 0.16]) pipe(body, [V3(0.565, 0.63, zz), V3(0.64, 0.6, zz), V3(0.72, 0.6, zz * 0.5 + 0.04), V3(0.77, 0.63, 0.08), V3(0.78, 0.66, 0.08)], 0.024, M.header);
+      add(body, new THREE.SphereGeometry(0.045, 14, 10), M.header, 0.775, 0.65, 0.08);
+      // the turbo: turbine housing behind (cast iron), the core, the compressor in front (polished), its inlet open
+      add(body, cylZ(0.1, 0.1, 0.09, 28), M.iron, TB.x, TB.y, TB.z + 0.08);
+      add(body, new THREE.TorusGeometry(0.1, 0.045, 12, 32), M.iron, TB.x, TB.y, TB.z + 0.08);
+      add(body, cylZ(0.05, 0.05, 0.08, 20), M.steel, TB.x, TB.y, TB.z);
+      pipe(body, [V3(TB.x - 0.03, TB.y + 0.05, TB.z), V3(0.68, 0.86, 0), V3(0.56, 0.76, -0.05)], 0.006, M.steel, 6);   // oil feed
+      add(body, cylZ(0.13, 0.13, 0.08, 36), M.polishD, TB.x, TB.y, TB.z - 0.09);
+      add(body, new THREE.TorusGeometry(0.125, 0.05, 14, 40), M.polishD, TB.x, TB.y, TB.z - 0.09);
+      add(body, cylZ(0.088, 0.088, 0.16, 36, true), M.polishD, TB.x, TB.y, TB.z - 0.21);
+      add(body, new THREE.TorusGeometry(0.1, 0.018, 10, 40), M.polishD, TB.x, TB.y, TB.z - 0.29);               // bellmouth lip
+      {
+        // the compressor wheel, seen down the inlet: a hub and twelve swept blades, spun by afterWheels
+        const cw = new THREE.Group(); cw.position.set(TB.x, TB.y, TB.z - 0.16); body.add(cw);
+        add(cw, cylZ(0.022, 0.034, 0.05, 16), M.alu, 0, 0, 0);
+        for (let k = 0; k < 12; k++) { const b = add(cw, new THREE.BoxGeometry(0.004, 0.058, 0.045), M.alu, 0, 0, 0, 0, 0, 0, false); b.geometry.translate(0, 0.05, 0); b.rotation.set(0, 0.5, k * Math.PI / 6, 'ZYX'); }
+        add(body, new THREE.CircleGeometry(0.087, 32), M.black, TB.x, TB.y, TB.z - 0.13, 0, Math.PI, 0, false);   // (the dark of the housing behind it)
+        P.couchTurbo = { cw, boost: 0, t: 0 };
+      }
+      // charge pipe: off the compressor's top, back over the head and down into the throttle body
+      const cp = [V3(TB.x - 0.02, TB.y + 0.15, TB.z - 0.1), V3(0.7, 1.0, -0.2), V3(0.5, 1.0, -0.36), V3(0.3, 0.88, -0.38), V3(0.225, 0.72, -0.33), V3(0.225, 0.7, -0.29)];
+      pipe(body, cp, 0.038, M.polishD, 16);
+      pipe(body, [cp[0].clone().lerp(cp[1], -0.1), cp[0].clone().lerp(cp[1], 0.45)], 0.044, M.hose, 16);
+      pipe(body, [V3(0.24, 0.78, -0.355), V3(0.225, 0.68, -0.29)], 0.044, M.hose, 16);
+      add(body, new THREE.CylinderGeometry(0.03, 0.03, 0.07, 16), M.polishD, 0.5, 1.05, -0.36);                   // blow-off valve
+      // downpipe: out of the turbine, back and down, inboard of the rear tyre, out behind the couch
+      pipe(body, [V3(TB.x, TB.y, TB.z + 0.13), V3(0.78, 0.78, 0.3), V3(0.66, 0.62, 0.48), V3(0.58, 0.5, 0.7), V3(0.56, 0.48, 0.96)], 0.045, M.header, 16);
+      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.56, 0.48, 0.97);
+      P.tips.push(toRoot(V3(0.56, 0.48, 1.0)));
+      // the wastegate off the collector and its screamer pipe straight up
+      add(body, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16), M.polishD, 0.7, 0.62, -0.07);
+      pipe(body, [V3(0.7, 0.65, -0.07), V3(0.7, 0.75, -0.08), V3(0.68, 0.95, -0.1), V3(0.67, 1.12, -0.1)], 0.018, M.header);
+      P.tips.push(toRoot(V3(0.67, 1.13, -0.1)));
+
       // the white footplate out front, the chassis under it all, the steering stick
       add(body, rbox(1.3, 0.025, 0.56, 0.01), M.plate, 0, 0.17, -0.67);
       for (const sx of [-1, 1]) tubeAB(body, V3(sx * 0.5, 0.18, -0.95), V3(sx * 0.5, 0.2, 0.95), 0.025, M.black);
@@ -13647,13 +13713,6 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       pipe(body, stk, 0.018, M.grey);
       SW = steering(V3(-0.4, 0.82, -0.58), 0.9, 0.13, 'thin');
       cluster = { parent: body, pos: V3(-0.4, 0.83, -0.66), rot: -0.9, w: 0.1, h: 0.05 };
-      // the turbo triple's three pipes out of the right arm, curling back
-      for (let k = 0; k < 3; k++) {
-        const y = 0.42 + k * 0.075;
-        const pts = [V3(0.9, y, -0.26), V3(1.06, y, -0.3), V3(1.15, y - 0.02, -0.24), V3(1.18, y - 0.035, -0.1)];
-        pipe(body, pts, 0.028, M.steel); add(body, cylZ(0.03, 0.03, 0.04, 14), M.steel, 1.18, y - 0.035, -0.09);
-        P.tips.push(toRoot(V3(1.18, y - 0.035, -0.05)));
-      }
       driver = person({ hip: V3(-0.4, 0.66, 0.05), lean: 0.22, hands: [V3(-0.49, 0.84, -0.55), V3(-0.31, 0.84, -0.55)],
         knee: { dx: 0.12, y: 0.72, z: -0.32 }, foot: { dx: 0.16, y: 0.2, z: -0.72 } });
     };
@@ -17781,6 +17840,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     // ---------------------------------------------------------------- the display
     const cgx = clusterCanvas.getContext('2d');
     function drawCluster(t) {
+      if (P.couchTurbo) P.couchTurbo.boost = clamp((t.boost || 0) / (t.boostMax || 40), 0, 1.5);
       const g = cgx, w = 512, h = 256;
       g.fillStyle = '#07090b'; g.fillRect(0, 0, w, h);
       const r = clamp(t.rpm / (t.redline || 7000), 0, 1.1);
@@ -17844,12 +17904,17 @@ registerProcessor('hellcat-synth', HellcatProcessor);
     }
 
     if (P.rcSusp) P.rcSusp(wheels);
+    // (the couch's compressor wheel: spun up with the boost drawCluster last saw - fast enough it blurs to a disc)
+    function spinTurbo() {
+      const c = P.couchTurbo, now = performance.now() / 1000, dt = Math.min(0.05, c.t ? now - c.t : 0); c.t = now;
+      c.cw.rotation.z += dt * (6 + 60 * c.boost);
+    }
     rootG.traverse((o) => { if (o.isMesh && o.material && (o.material.transparent || (Array.isArray(o.material) && false))) o.castShadow = false; });
     return {
       root: rootG, model, exterior: model, interior: model, wheels, steerWheel: SW.sw, eye: toRoot(eye),
       exhaustTips: P.tips, sootTips: P.soot || null, materials: M, headlights: P.spots, tailLens: [], mirrors: [],
       setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, setJet, setJetSize, variant: 'cc', cls: CAR,
-      afterWheels: P.rcSusp ? () => P.rcSusp(wheels) : P.tandem ? () => { for (const w of wheels) if (w.tag) w.tag.rotation.x = w.spin.rotation.x; } : undefined,
+      afterWheels: P.couchTurbo ? spinTurbo : P.rcSusp ? () => P.rcSusp(wheels) : P.tandem ? () => { for (const w of wheels) if (w.tag) w.tag.rotation.x = w.spin.rotation.x; } : undefined,
     };
   }
 
