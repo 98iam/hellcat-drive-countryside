@@ -969,7 +969,7 @@
     function buildDragRim(g, frontW) {
       const R = frontW ? 0.212 : 0.188, W2 = frontW ? 0.055 : 0.125;
       const bar = new THREE.CylinderGeometry(R, R, W2 * 2, 40, 1, true); bar.rotateZ(Math.PI / 2);
-      add(g, bar, M.polish, 0, 0, 0);
+      add(g, bar, M.polishD || (M.polishD = Object.assign(M.polish.clone(), { side: THREE.DoubleSide })), 0, 0, 0);
       const lip = new THREE.TorusGeometry(R + 0.002, 0.008, 8, 48); lip.rotateY(Math.PI / 2);
       add(g, lip, M.polish, W2, 0, 0, 0, 0, 0, false);
       if (!frontW) {
@@ -993,7 +993,9 @@
       add(g, hub, M.polish, cx + 0.005, 0, 0);
       const lug = new THREE.CylinderGeometry(0.009, 0.009, 0.025, 6); lug.rotateZ(Math.PI / 2);
       for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 + 0.3; add(g, lug, M.chrome, cx + 0.03, Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0, 0, 0, false); }
-      const back = new THREE.CircleGeometry(R - 0.004, 32); back.rotateY(Math.PI / 2);
+      // (the dark back across the inboard end, facing inboard: facing out, it was culled seen from inside the car and the
+      // runner was see-through behind its spokes)
+      const back = new THREE.CircleGeometry(R - 0.004, 32); back.rotateY(-Math.PI / 2);
       add(g, back, M.black, -W2 + 0.02, 0, 0, 0, 0, 0, false);
     }
     // split five-spoke rim face
@@ -1042,7 +1044,9 @@
       const rimG = new THREE.Group(); spin.add(rimG);
       // SRT five-spoke (scaled to the tyre's rim size); the Drag Pak runs its Weld race wheels, or these 20s under KO2s
       const stdRim = new THREE.Group(); rimG.add(stdRim);
-      add(stdRim, barrelGeo, M.rim, -0.01, 0, 0);
+      // (the barrel both sides: single-sided, through the spokes it vanished and the tyre's inner sidewall showed, lettering
+      // backwards)
+      add(stdRim, barrelGeo, M.rimD || (M.rimD = Object.assign(M.rim.clone(), { side: THREE.DoubleSide })), -0.01, 0, 0);
       add(stdRim, lipGeo, M.rimLip, 0.115, 0, 0, 0, 0, 0, false);
       add(stdRim, spokesGeo, M.rim, 0, 0, 0);
       add(stdRim, hubGeo, M.rim, 0.085, 0, 0);

@@ -4136,9 +4136,17 @@
       lb: new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.32, metalness: 0.55 }),
       rally: new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.35, metalness: 0.2 }),
     };
+    // (an open surface - a rim's barrel - drawn on both sides: single-sided, it vanished seen from inside it)
+    const dbl = (m) => m.side === THREE.DoubleSide ? m : m.userData.dbl || (m.userData.dbl = Object.assign(m.clone(), { side: THREE.DoubleSide }));
     function rim(g, R, W, rimR, style) {
       const mat = RIM[style] || RIM.steel;
-      const barrel = new THREE.CylinderGeometry(rimR, rimR, W * 0.92, 32, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, style === 'deepdish' || style === 'lb' ? M.black : mat, 0, 0, 0);
+      // the barrel, bead to bead, both sides of it, and a dark backing plate across its inboard end - the brake's backing
+      // plate the axle runs into. Seen from inside the car, the single-sided barrel and the tyre's inside vanished: the
+      // wheel was a tyre ring with daylight round the face, the axle running into nothing
+      const bw = W - Math.min(0.02, W * 0.08);
+      const barrel = new THREE.CylinderGeometry(rimR, rimR, bw, 32, 1, true); barrel.rotateZ(Math.PI / 2); add(g, barrel, dbl(style === 'deepdish' || style === 'lb' ? M.black : mat), 0, 0, 0);
+      add(g, cylX(rimR * 0.98, rimR * 0.98, Math.min(0.008, W * 0.04), 32), M.black, -bw / 2 + Math.min(0.01, W * 0.05), 0, 0);
+      add(g, cylX(rimR * 0.3, rimR * 0.3, Math.min(0.04, W * 0.2), 20), M.black, -bw / 2 + Math.min(0.01, W * 0.05) - Math.min(0.02, W * 0.1), 0, 0);
       const fx = W * 0.3;
       if (style === 'disc' || style === 'discAlu') {
         // a flat white disc, domed a little, with a small hubcap (the Silver Bullet's: polished aluminium, a dark ring
@@ -4426,7 +4434,7 @@
       const inner = new THREE.Group(); inner.position.x = -off; w.spin.add(inner);
       for (const m of w.stock.slice()) { const c = add(inner, m.geometry, M.rubber, 0, 0, 0); w.stock.push(c); }
       for (const m of w.pkg.slice()) { const c = add(inner, m.geometry, M.rubber, 0, 0, 0); c.visible = false; w.pkg.push(c); }
-      add(inner, cylX(geo[false].rimR, geo[false].rimR, geo[false].W * 0.9, 32, true), M.steel, 0, 0, 0);
+      add(inner, cylX(geo[false].rimR, geo[false].rimR, geo[false].W * 0.9, 32, true), dbl(M.steel), 0, 0, 0);
       add(inner, cylX(geo[false].rimR * 0.9, geo[false].rimR * 0.9, 0.01, 28), M.steel, 0.02, 0, 0);
     }
     // the coach's tandem: the physics' rear wheel is the drive axle (duals) and the tag axle together - the drive axle
@@ -4437,7 +4445,7 @@
       for (const m of w.spin.children.slice()) m.position.x += off;
       const inner = new THREE.Group(); inner.position.x = -off; w.spin.add(inner);
       for (const m of w.stock.slice()) w.stock.push(add(inner, m.geometry, M.rubber, 0, 0, 0));
-      add(inner, cylX(G.rimR, G.rimR, G.W * 0.9, 32, true), M.steel, 0, 0, 0);
+      add(inner, cylX(G.rimR, G.rimR, G.W * 0.9, 32, true), dbl(M.steel), 0, 0, 0);
       const tag = new THREE.Group(); tag.position.z = w.left ? -dz : dz; w.flip.add(tag);
       w.stock.push(add(tag, G.carc, M.rubber, 0, 0, 0)); if (G.tr) w.stock.push(add(tag, G.tr, M.rubber, 0, 0, 0));
       rim(tag, G.R, G.W, G.rimR, wheelStyle.rim);
