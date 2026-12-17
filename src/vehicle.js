@@ -4421,7 +4421,10 @@
     s.torqueScale = (b.torqueScale || 1) * t.power * pr;
     s.boostMax = EVb ? 0 : t.boost; s.rpmStretch = t.stretch;
     s.limiterRpm = t.limiter; s.redlineRpm = t.limiter - (b.limiterRpm - b.redlineRpm);
-    s.noLimiter = !!t.nolimit || !!b.noLimiter;          // (the slider value still sets the redline and the automatic's shift points)
+    s.noLimiter = !!t.nolimit || !!b.noLimiter;
+    // (a bigger turbo - the Fun tab's Turbo, k: its compressor and turbine k times the size - moves more air at the top but
+    // takes longer to wind up and only lights later in the revs)
+    if (b.turbo) { const k = t.turboSize || 1; s.turbo = k === 1 ? b.turbo : Object.assign({}, b.turbo, { lag: b.turbo.lag * k, rpm0: b.turbo.rpm0 * Math.pow(k, 0.35), rpm1: b.turbo.rpm1 * Math.pow(k, 0.35) }); }          // (the slider value still sets the redline and the automatic's shift points)
 
     if (b.shiftRpm) s.shiftRpm = t.limiter - (b.limiterRpm - b.shiftRpm);
     s.idleRpm = EVb ? b.idleRpm : t.idle; s.engineInertia = b.engineInertia * t.inertia;

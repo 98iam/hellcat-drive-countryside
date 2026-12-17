@@ -380,59 +380,73 @@
       add(body, rbox(0.08, 0.12, 0.54, 0.03), M.polishD, 0.225, 0.69, 0);
       for (const zz of CYLZ) tubeAB(body, V3(0.24, 0.67, zz), V3(0.3, 0.64, zz), 0.026, M.polishD);
       add(body, cylZ(0.042, 0.042, 0.06, 20), M.black, 0.225, 0.7, -0.3);
-      // headers: from the ports out and up into the collector under the turbine
-      const TB = V3(0.78, 0.79, 0.02);                                                                           // turbo axis centre
+      // headers: from the ports out and up into the collector, the turbo on a riser over it
       for (const zz of CYLZ) pipe(body, [V3(0.565, 0.63, zz), V3(0.64, 0.6, zz), V3(0.72, 0.6, zz * 0.45 + 0.04), V3(0.77, 0.63, 0.08), V3(0.78, 0.66, 0.08)], 0.024, M.header);
       add(body, new THREE.SphereGeometry(0.045, 14, 10), M.header, 0.775, 0.65, 0.08);
-      // the turbo: turbine housing behind (cast iron), the core, the compressor in front (polished), its inlet open
-      add(body, cylZ(0.1, 0.1, 0.09, 28), M.iron, TB.x, TB.y, TB.z + 0.08);
-      add(body, new THREE.TorusGeometry(0.1, 0.045, 12, 32), M.iron, TB.x, TB.y, TB.z + 0.08);
-      add(body, cylZ(0.05, 0.05, 0.08, 20), M.steel, TB.x, TB.y, TB.z);
-      pipe(body, [V3(TB.x - 0.03, TB.y + 0.05, TB.z), V3(0.68, 0.86, 0), V3(0.56, 0.76, -0.05)], 0.006, M.steel, 6);   // oil feed
-      add(body, cylZ(0.13, 0.13, 0.08, 36), M.polishD, TB.x, TB.y, TB.z - 0.09);
-      add(body, new THREE.TorusGeometry(0.125, 0.05, 14, 40), M.polishD, TB.x, TB.y, TB.z - 0.09);
-      add(body, cylZ(0.088, 0.088, 0.16, 36, true), M.polishD, TB.x, TB.y, TB.z - 0.21);
-      add(body, new THREE.TorusGeometry(0.1, 0.018, 10, 40), M.polishD, TB.x, TB.y, TB.z - 0.29);               // bellmouth lip
-      {
-        // the compressor wheel, seen down the inlet: a hub and twelve swept blades, spun by afterWheels
+      // the wastegate behind the collector and its screamer pipe straight up behind the turbo
+      pipe(body, [V3(0.775, 0.65, 0.08), V3(0.72, 0.66, 0.18), V3(0.67, 0.68, 0.25)], 0.024, M.header);
+      add(body, new THREE.CylinderGeometry(0.035, 0.035, 0.07, 16), M.polishD, 0.66, 0.71, 0.26);
+      pipe(body, [V3(0.66, 0.74, 0.26), V3(0.65, 0.9, 0.28), V3(0.64, 1.18, 0.3)], 0.018, M.header);
+      P.tips.push(toRoot(V3(0.64, 1.19, 0.3)));
+      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.5, 0.48, 0.97);                                        // the downpipe's tip
+      P.tips.push(toRoot(V3(0.5, 0.48, 1.0)));
+      // the compressor wheel's blur discs (their textures made once)
+      const blurMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w) => {
+        const gr = g.createRadialGradient(w / 2, w / 2, w * 0.15, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(200,204,210,0.9)'); gr.addColorStop(0.75, 'rgba(170,174,180,0.75)'); gr.addColorStop(1, 'rgba(120,124,130,0.2)');
+        g.fillStyle = gr; g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(90,94,100,0.35)'; g.lineWidth = 2; for (let r = 18; r < 64; r += 9) { g.beginPath(); g.arc(w / 2, w / 2, r, 0, 7); g.stroke(); }
+        // (three swept streaks - few enough that the eye can still follow the disc turning, up to ~60 rad/s on screen)
+        for (let k = 0; k < 3; k++) { const a0 = k * 2.094; g.strokeStyle = 'rgba(245,248,252,0.85)'; g.lineWidth = 5; g.beginPath();
+          for (let i = 0; i <= 20; i++) { const r = 14 + i * 2.4, a = a0 + i * 0.07; g.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r); } g.stroke(); } }),
+        transparent: true, opacity: 0, depthWrite: false, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide });
+      // (and flat out, the streaks smeared away into an even disc)
+      const smoothMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w) => {
+        const gr = g.createRadialGradient(w / 2, w / 2, w * 0.12, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(225,228,232,0.95)'); gr.addColorStop(0.8, 'rgba(195,199,205,0.85)'); gr.addColorStop(1, 'rgba(140,144,150,0.3)');
+        g.fillStyle = gr; g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, 7); g.fill(); }),
+        transparent: true, opacity: 0, depthWrite: false, roughness: 0.3, metalness: 0.6, side: THREE.DoubleSide });
+      const bladeMat = Object.assign(M.alu.clone(), { transparent: true });
+      // the turbo itself, its riser, charge pipe and downpipe - built to a size k (the Fun tab's Turbo: stock 1, Stage 2's
+      // big one 1.25, Unhinged's huge one 1.55): it grows up off its riser and out over the side, the pipes re-routed to it
+      let turboG = null;
+      function buildTurbo(k) {
+        if (turboG) { body.remove(turboG); turboG.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+        const g = turboG = new THREE.Group(); body.add(g);
+        const TB = V3(0.78 + 0.12 * (k - 1), 0.645 + 0.145 * k, 0.02);                                        // turbo axis centre
+        pipe(g, [V3(0.775, 0.66, 0.08), V3(TB.x, TB.y - 0.145 * k - 0.02, TB.z + 0.08 * k)], 0.04, M.header);   // riser
+        // turbine housing behind (cast iron), the core, the compressor in front (polished), its inlet open
+        add(g, cylZ(0.1 * k, 0.1 * k, 0.09 * k, 28), M.iron, TB.x, TB.y, TB.z + 0.08 * k);
+        add(g, new THREE.TorusGeometry(0.1 * k, 0.045 * k, 12, 32), M.iron, TB.x, TB.y, TB.z + 0.08 * k);
+        add(g, cylZ(0.05 * k, 0.05 * k, 0.08 * k, 20), M.steel, TB.x, TB.y, TB.z);
+        pipe(g, [V3(TB.x - 0.03 * k, TB.y + 0.05 * k, TB.z), V3(0.68, TB.y + 0.07, 0), V3(0.56, 0.76, -0.05)], 0.006, M.steel, 6);   // oil feed
+        add(g, cylZ(0.13 * k, 0.13 * k, 0.08 * k, 36), M.polishD, TB.x, TB.y, TB.z - 0.09 * k);
+        add(g, new THREE.TorusGeometry(0.125 * k, 0.05 * k, 14, 40), M.polishD, TB.x, TB.y, TB.z - 0.09 * k);
+        add(g, cylZ(0.088 * k, 0.088 * k, 0.16 * k, 36, true), M.polishD, TB.x, TB.y, TB.z - 0.21 * k);
+        add(g, new THREE.TorusGeometry(0.1 * k, 0.018 * k, 10, 40), M.polishD, TB.x, TB.y, TB.z - 0.29 * k);   // bellmouth lip
+        // the compressor wheel, seen down the inlet: a hub and twelve swept blades, spun by setEngine
         // (past a few hundred rad/s the blades can't be followed: they fade into a spinning blur disc, as the eye sees it)
-        const cw = new THREE.Group(); cw.position.set(TB.x, TB.y, TB.z - 0.16); body.add(cw);
+        const cw = new THREE.Group(); cw.position.set(TB.x, TB.y, TB.z - 0.16 * k); cw.scale.setScalar(k); g.add(cw);
         add(cw, cylZ(0.022, 0.034, 0.05, 16), M.alu, 0, 0, 0);
         const blades = new THREE.Group(); cw.add(blades);
-        const bladeMat = Object.assign(M.alu.clone(), { transparent: true });
-        for (let k = 0; k < 12; k++) { const b = add(blades, new THREE.BoxGeometry(0.004, 0.058, 0.045), bladeMat, 0, 0, 0, 0, 0, 0, false); b.geometry.translate(0, 0.05, 0); b.rotation.set(0, 0.5, k * Math.PI / 6, 'ZYX'); }
-        const blurMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w) => {
-          const gr = g.createRadialGradient(w / 2, w / 2, w * 0.15, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(200,204,210,0.9)'); gr.addColorStop(0.75, 'rgba(170,174,180,0.75)'); gr.addColorStop(1, 'rgba(120,124,130,0.2)');
-          g.fillStyle = gr; g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, 7); g.fill();
-          g.strokeStyle = 'rgba(90,94,100,0.35)'; g.lineWidth = 2; for (let r = 18; r < 64; r += 9) { g.beginPath(); g.arc(w / 2, w / 2, r, 0, 7); g.stroke(); }
-          // (three swept streaks - few enough that the eye can still follow the disc turning, up to ~60 rad/s on screen)
-          for (let k = 0; k < 3; k++) { const a0 = k * 2.094; g.strokeStyle = 'rgba(245,248,252,0.85)'; g.lineWidth = 5; g.beginPath();
-            for (let i = 0; i <= 20; i++) { const r = 14 + i * 2.4, a = a0 + i * 0.07; g.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r); } g.stroke(); } }),
-          transparent: true, opacity: 0, depthWrite: false, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide });
-        const blur = add(body, new THREE.CircleGeometry(0.086, 40), blurMat, TB.x, TB.y, TB.z - 0.187, 0, 0, 0, false); blur.visible = false;
-        // (and flat out, the streaks smeared away into an even disc)
-        const smoothMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w) => {
-          const gr = g.createRadialGradient(w / 2, w / 2, w * 0.12, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(225,228,232,0.95)'); gr.addColorStop(0.8, 'rgba(195,199,205,0.85)'); gr.addColorStop(1, 'rgba(140,144,150,0.3)');
-          g.fillStyle = gr; g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, 7); g.fill(); }),
-          transparent: true, opacity: 0, depthWrite: false, roughness: 0.3, metalness: 0.6, side: THREE.DoubleSide });
-        const smooth = add(body, new THREE.CircleGeometry(0.086, 40), smoothMat, TB.x, TB.y, TB.z - 0.19, 0, 0, 0, false); smooth.visible = false;
-        add(body, new THREE.CircleGeometry(0.087, 32), M.black, TB.x, TB.y, TB.z - 0.13, 0, Math.PI, 0, false);   // (the dark of the housing behind it)
-        P.couchTurbo = { cw, blades, bladeMat, blur, smooth, w: 0 };
+        for (let i = 0; i < 12; i++) { const b = add(blades, new THREE.BoxGeometry(0.004, 0.058, 0.045), bladeMat, 0, 0, 0, 0, 0, 0, false); b.geometry.translate(0, 0.05, 0); b.rotation.set(0, 0.5, i * Math.PI / 6, 'ZYX'); }
+        const blur = add(g, new THREE.CircleGeometry(0.086 * k, 40), blurMat, TB.x, TB.y, TB.z - 0.187 * k, 0, 0, 0, false); blur.visible = false;
+        const smooth = add(g, new THREE.CircleGeometry(0.086 * k, 40), smoothMat, TB.x, TB.y, TB.z - 0.19 * k, 0, 0, 0, false); smooth.visible = false;
+        add(g, new THREE.CircleGeometry(0.087 * k, 32), M.black, TB.x, TB.y, TB.z - 0.13 * k, 0, Math.PI, 0, false);   // (the dark of the housing behind it)
+        const old = P.couchTurbo;
+        P.couchTurbo = { cw, blades, bladeMat, blur, smooth, w: old ? old.w : 0 };
+        if (old) { cw.rotation.z = old.cw.rotation.z; blur.rotation.z = old.blur.rotation.z; }
+        // charge pipe: off the compressor's top, back over the head and down into the throttle body (bigger with the turbo)
+        const top = Math.max(1.0, TB.y + 0.21 * k), cr = 0.038 * Math.sqrt(k);
+        const cp = [V3(TB.x - 0.02 * k, TB.y + 0.15 * k, TB.z - 0.1 * k), V3(TB.x - 0.08, top, -0.2), V3(0.5, top, -0.4), V3(0.3, 0.88 + (top - 1) * 0.6, -0.43), V3(0.225, 0.72, -0.38), V3(0.225, 0.7, -0.34)];
+        pipe(g, cp, cr, M.polishD, 16);
+        pipe(g, [cp[0].clone().lerp(cp[1], -0.1), cp[0].clone().lerp(cp[1], 0.45)], cr + 0.006, M.hose, 16);
+        pipe(g, [V3(0.24, 0.78, -0.405), V3(0.225, 0.68, -0.34)], cr + 0.006, M.hose, 16);
+        add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.07, 16), M.polishD, 0.5, top + 0.05, -0.4);                // blow-off valve
+        // downpipe: out of the turbine, back and down, inboard of the rear tyre, out behind the couch
+        pipe(g, [V3(TB.x, TB.y, TB.z + 0.13 * k), V3(TB.x, TB.y - 0.01, 0.3), V3(0.64, 0.62, 0.48), V3(0.53, 0.52, 0.7), V3(0.5, 0.48, 0.96)], 0.045 * Math.sqrt(k), M.header, 16);
+        turboG.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       }
-      // charge pipe: off the compressor's top, back over the head and down into the throttle body
-      const cp = [V3(TB.x - 0.02, TB.y + 0.15, TB.z - 0.1), V3(0.7, 1.0, -0.2), V3(0.5, 1.0, -0.4), V3(0.3, 0.88, -0.43), V3(0.225, 0.72, -0.38), V3(0.225, 0.7, -0.34)];
-      pipe(body, cp, 0.038, M.polishD, 16);
-      pipe(body, [cp[0].clone().lerp(cp[1], -0.1), cp[0].clone().lerp(cp[1], 0.45)], 0.044, M.hose, 16);
-      pipe(body, [V3(0.24, 0.78, -0.405), V3(0.225, 0.68, -0.34)], 0.044, M.hose, 16);
-      add(body, new THREE.CylinderGeometry(0.03, 0.03, 0.07, 16), M.polishD, 0.5, 1.05, -0.4);                   // blow-off valve
-      // downpipe: out of the turbine, back and down, inboard of the rear tyre, out behind the couch
-      pipe(body, [V3(TB.x, TB.y, TB.z + 0.13), V3(0.78, 0.78, 0.3), V3(0.64, 0.62, 0.48), V3(0.53, 0.52, 0.7), V3(0.5, 0.48, 0.96)], 0.045, M.header, 16);
-      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.5, 0.48, 0.97);
-      P.tips.push(toRoot(V3(0.5, 0.48, 1.0)));
-      // the wastegate off the collector and its screamer pipe straight up
-      add(body, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16), M.polishD, 0.7, 0.62, -0.07);
-      pipe(body, [V3(0.7, 0.65, -0.07), V3(0.7, 0.75, -0.08), V3(0.68, 0.95, -0.1), V3(0.67, 1.12, -0.1)], 0.018, M.header);
-      P.tips.push(toRoot(V3(0.67, 1.13, -0.1)));
+      buildTurbo(1);
+      P.setTurbo = (k) => { k = k || 1; if (Math.abs(k - (P.turboK || 1)) > 1e-3) { P.turboK = k; buildTurbo(k); } };
 
       // the white footplate out front, the chassis under it all, the steering stick
       add(body, rbox(1.3, 0.025, 0.56, 0.01), M.plate, 0, 0.17, -0.67);
@@ -4667,6 +4681,7 @@
       exhaustTips: P.tips, sootTips: P.soot || null, materials: M, headlights: P.spots, tailLens: [], mirrors: [],
       setPaint, setLights, setTires, setInteriorVisible, setTransmission, drawCluster, drawScreen, setChute, setJet, setJetSize, variant: 'cc', cls: CAR,
       setEngine: P.couchTurbo ? setEngine : undefined,
+      setTurbo: P.setTurbo,
       afterWheels: P.rcSusp ? () => P.rcSusp(wheels) : P.tandem ? () => { for (const w of wheels) if (w.tag) w.tag.rotation.x = w.spin.rotation.x; } : undefined,
     };
   }

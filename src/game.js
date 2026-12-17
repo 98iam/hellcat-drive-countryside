@@ -621,7 +621,7 @@
   const tuneDefaults = () => ({
     power: 1, boost: STOCK.boostMax, stretch: 1, limiter: STOCK.limiterRpm, nolimit: false, idle: STOCK.idleRpm, inertia: 1, nos: 0, pops: STOCK.popScale !== undefined ? STOCK.popScale : 1, whine: 1,
     finalAuto: STOCK.autoFinal, finalManual: STOCK.manualFinal, shiftTime: STOCK.shiftTimeWOT || 0.22, launch: STOCK.launchRpm || 4000, gov: true,
-    mass: STOCK.mass, grip: 1, tyreTemp: false, downforce: 0, drag: 1, brakes: 1, stiff: 1, steer: 1, gravity: 1, smoke: 1,
+    mass: STOCK.mass, grip: 1, tyreTemp: false, turboSize: 1, downforce: 0, drag: 1, brakes: 1, stiff: 1, steer: 1, gravity: 1, smoke: 1,
   });
   S.tune = S.tune || {};
   const TKEY = PULLER ? 'puller_' + CARDEF.engine : DRAGSTER ? 'dragster_' + CARDEF.cls : KART ? 'kart_' + CARDEF.cls : MOWER ? 'mower_' + CARDEF.cls
@@ -631,7 +631,7 @@
   // the first time the car was driven - the stock of the day, so a later change to the car, its limiter, its gearing, its
   // weight, never reached it: with every one of its sliders that isn't a stock figure still at its default, it's taken
   // as never tuned)
-  const TUNE_NEUTRAL = ['power', 'stretch', 'nolimit', 'inertia', 'nos', 'whine', 'gov', 'grip', 'tyreTemp', 'downforce', 'drag', 'brakes', 'stiff', 'steer', 'gravity', 'smoke'];
+  const TUNE_NEUTRAL = ['power', 'stretch', 'nolimit', 'inertia', 'nos', 'whine', 'gov', 'grip', 'tyreTemp', 'turboSize', 'downforce', 'drag', 'brakes', 'stiff', 'steer', 'gravity', 'smoke'];
   function loadTune(saved) {
     const d = tuneDefaults(), t = Object.assign({}, d);
     if (saved && saved._stock) { for (const k in saved) if (k !== '_stock' && saved[k] !== saved._stock[k]) t[k] = saved[k]; }
@@ -641,8 +641,10 @@
   }
   const tune = loadTune(S.tune[TKEY]);
   S.tune[TKEY] = tune;
+  let onTune = null;                           // (the car's model, once it's built: its turbo drawn at the tune's size)
   function applyTune() {
     VEH.tuneSpec(veh.spec, STOCK, tune);
+    if (onTune) onTune();
     veh.launchRpm = tune.launch;
     veh.applySpec();
   }
@@ -702,6 +704,8 @@
       finalAuto: STOCK.autoFinal * 0.88, finalManual: STOCK.manualFinal * 0.88 }),     // taller gearing for all that power
     moon: () => Object.assign(tuneDefaults(), { gravity: 0.17, smoke: 2 }),
   };
+  // (the Couch Car's turbo, drawn to its size: Stage 2's ~1,000 hp on a bigger one, Unhinged's ~2,200 on a huge one)
+  if (S.car === 'couch') for (const [p, k] of [['stage2', 1.25], ['unhinged', 1.55]]) { const f = TUNE_PRESETS[p]; TUNE_PRESETS[p] = () => Object.assign(f(), { turboSize: k }); }
   // (the jet cart: thrust is all there is to turn up - Stage 2 a slightly bigger engine, Unhinged a much bigger one
   // and the wings to keep 270 mph on the ground; the engine on the cart grows with the thrust setting)
   if (JET) {
@@ -762,6 +766,7 @@
   const car = buildModel(S.car, CARDEF, sp, S.paint);
   scene.add(car.root);
   car.setTires(tireF(), tireR()); car.setTransmission(veh.transType);
+  if (car.setTurbo) { onTune = () => car.setTurbo(tune.turboSize || 1); onTune(); }
 
   const smoke = new FX.Particles(THREE, scene, 2800);
   smoke.setCamera(camera);
@@ -1099,7 +1104,9 @@
     sect(JET ? 'Jet' : EVT ? 'Motor' : 'Engine');
     T('power', JET ? 'Thrust' : EVT ? 'Motor power' : 'Engine power', JET ? 'Multiplies the turbojet\'s thrust, dry and with the afterburner' : EVT ? 'Multiplies the motor\'s torque (a bigger inverter and pack)' : 'Multiplies the whole torque curve (heads, cam, tune…)', 0.5, 3, 0.05, (x) => Math.round(x * 100) + '%');
     if (!JET) {
-    if (!EVT) T('boost', 'Supercharger boost', 'More pressure = more torque everywhere (stock ' + STOCK.boostMax + ' psi)', 0, Math.max(45, Math.ceil(STOCK.boostMax * 1.5)), 0.5, (x) => x.toFixed(1) + ' psi');
+    if (!EVT) T('boost', STOCK.turbo ? 'Turbo boost' : 'Supercharger boost', 'More pressure = more torque everywhere (stock ' + STOCK.boostMax + ' psi)', 0, Math.max(45, Math.ceil(STOCK.boostMax * 1.5)), 0.5, (x) => x.toFixed(1) + ' psi');
+    if (car.setTurbo) add(row('Turbo', 'Bigger: more air for big power, but it spools later and lags more (Stage 2 fits the big one, Unhinged the huge one)',
+      seg([[1, 'Stock'], [1.25, 'Big'], [1.55, 'Huge']], tune.turboSize || 1, (v) => { tune.turboSize = v; applyTune(); })));
     T('stretch', EVT ? 'Base speed' : 'Cam / powerband', EVT ? 'Moves where the motor goes from full torque to full power — pair it with the speed limit' : 'Moves the whole powerband up or down the rev range — pair it with the rev limiter', 0.7, 5, 0.05, (x) => k(peakRpm(x)) + ' pk');
     T('limiter', EVT ? 'Motor speed limit' : 'Rev limiter', EVT ? (tune.nolimit ? 'Limit removed: the motor pulls until the wind and its own losses stop it' : 'The controller fades the torque out as the motor reaches it')
       : tune.nolimit ? 'Limiter removed: this is now just the redline and the automatic\'s shift point' : 'Automatic shift points follow it', 3500, 30000, 100, (x) => k(x));
