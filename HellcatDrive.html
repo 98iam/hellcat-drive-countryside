@@ -3013,11 +3013,12 @@
     // Couch Car: 13 in R-compound race tyres tucked under the sofa - it needs every bit of bite for ~850 hp on 340 kg
     // (the softest street-legal compound, sticky from cold, and a wide flat peak: 850 hp on a 520 kg sofa needs every
     // bit of it - on the old R-compounds it lit them up in any gear and swapped ends when it did)
-    couchF: { name: 'R-compound 20.0x7.5-13', short: 'R-comp 13 in', width: 0.2,
-      muX: 1.45, muY: 1.3, loose: 0.8, kappaPeak: 0.11, alphaPeak: 0.13, relaxX: 0.14, relaxY: 0.26,
+    // (a small front on a 10 in wheel, a wide rear: drag-car proportions - and the softest compound there is)
+    couchF: { name: 'R-compound 18.0x6.0-10', short: 'R-comp 10 / 13 in', width: 0.16,
+      muX: 1.6, muY: 1.5, loose: 0.8, kappaPeak: 0.11, alphaPeak: 0.13, relaxX: 0.14, relaxY: 0.26,
       B: 1.7, C: 1.42, E: -0.4, heatCap: 1500, cold: 0.95, coldT: 10, warmT: 35, hotT: 120, overheat: 0.003, prep: 1.15 },
-    couchR: { name: 'R-compound 20.5x10.0-13', short: 'R-comp 13 in', width: 0.26,
-      muX: 1.75, muY: 1.4, loose: 0.8, kappaPeak: 0.12, alphaPeak: 0.13, relaxX: 0.15, relaxY: 0.27,
+    couchR: { name: 'R-compound 20.5x13.5-13', short: 'R-comp 13 in', width: 0.343,
+      muX: 2.0, muY: 1.6, loose: 0.8, kappaPeak: 0.12, alphaPeak: 0.13, relaxX: 0.15, relaxY: 0.27,
       B: 1.7, C: 1.42, E: -0.4, heatCap: 1800, cold: 0.95, coldT: 10, warmT: 35, hotT: 120, overheat: 0.003, prep: 1.15 },
     // Banana Car: the F-150's all-season truck tyres
     truckAS: { name: 'P235/75R15 all-season', short: 'All-season', width: 0.235,
@@ -5857,7 +5858,7 @@
   CARS.couch = { name: 'Couch Car', short: 'Couch Car', car: '1.6 TURBO FOUR', hp: 850, tq: 600, cc: true, kbLat: 9, spec: {
     name: 'Couch Car',
     mass: 520, Ipitch: 75, Iyaw: 160, Iroll: 135, cgHeight: 0.38, wheelbase: 1.3, frontWeight: 0.5,
-    trackF: 1.6, trackR: 1.6, wheelRadius: 0.254, wheelInertiaF: 0.3, wheelInertiaR: 0.4,
+    trackF: 1.6, trackR: 1.6, wheelRadius: 0.254, wheelRadiusF: 0.2286, wheelRadiusR: 0.254, wheelInertiaF: 0.18, wheelInertiaR: 0.5,
     frontTire: 'couchF', rearTire: 'couchR', Fz0: 1200, loadSens: 0.1,
     springF: 45000, springR: 52000, dampBumpF: 1500, dampRebF: 2100, dampBumpR: 1700, dampRebR: 2400,
     arbF: 9000, arbR: 4500, travelUp: 0.05, travelDown: 0.05, suspS0: 0.12, rearToe: 0.002,
@@ -5867,7 +5868,13 @@
     torqueCurve: [[0, 90], [1000, 110], [2000, 170], [3000, 300], [4000, 450], [5000, 560], [6000, 600], [7000, 595], [7800, 572], [8500, 520], [9500, 380]],
     turbo: { lag: 0.45, base: 0.3, rpm0: 2200, rpm1: 5000 }, boostMax: 40,
     autoRatios: [2.6, 1.85, 1.42, 1.15, 0.96], autoRev: 2.6, autoFinal: 2.56, shiftTimeWOT: 0.06, shiftTimePart: 0.1, shiftCutDepth: 0.6,
-    launchRpm: 5500, engineTc: true, noCoastBlip: true, blipMax: 0.3, wheelieCtl: 1,
+    launchRpm: 5500, engineTc: true, noCoastBlip: true, blipMax: 0.3,
+    // wheelie bars: two small wheels on arms 0.75 m behind the rear axle, 2.5 cm off the road. On its wide rears it
+    // stands up on a launch - the fronts left the road - and wheelie control alone held it by pulling the torque as the
+    // nose rose and giving it back as it fell: pitching about on its stiff short springs, the revs sawed up and down
+    // with it (worst with Track's traction control). The bars hold the nose at ~2 deg instead, so the drive stays on;
+    // wheelie control's left as a backstop past them
+    wheelieBar: { len: 0.75, clr: 0.06, halfW: 0.3, r: 0.035, k: 150000, damp: 4000, Fmax: 9000 }, wheelieCtl: 3,
     dragClutch: { rpm0: 3000, rpm1: 5600, kc: 0, base: [[0, 1400]], muSlip: 0.2, slipRef: 200, rev: 400 },
     lsdPreload: 250, lsdRamp: 0.3, driveEff: 0.9,
     CdA: 1.18,
@@ -13618,8 +13625,8 @@ registerProcessor('hellcat-synth', HellcatProcessor);
 
     // ---------------------------------------------------------------- Couch Car
     B.couch = () => {
-      WF = 0.2; WR = 0.26;
-      wheelStyle = { rim: 'steel', rimR: 0.165, tread: 'slick' };
+      WF = 0.16; WR = 0.343;                                                       // (18x6-10 fronts, 20.5x13.5-13 rears)
+      wheelStyle = { rim: 'steel', rimR: 0.127, rimRR: 0.165, tread: 'slick' };
       M.pipe = new THREE.MeshStandardMaterial({ color: 0xa87a52, roughness: 0.55 });   // the lighter piping on the leather
       M.plate = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.35, metalness: 0.3 });
       const z0 = -0.4, z1 = 0.4, D = z1 - z0;
@@ -13663,7 +13670,7 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       add(body, cylZ(0.07, 0.07, 0.035, 24), M.steel, EX, 0.38, -0.355);                                         // crank pulley
       add(body, cylZ(0.13, 0.11, 0.1, 24), M.cast, EX, 0.44, 0.35);                                             // bellhousing
       add(body, rbox(0.2, 0.18, 0.2, 0.03), M.cast, EX, 0.37, 0.49);                                          // sequential box
-      add(body, new THREE.SphereGeometry(0.1, 16, 12), M.cast, EX, 0.26, zR);                                  // diff, on the axle
+      add(body, new THREE.SphereGeometry(0.1, 16, 12), M.cast, EX, RR, zR);                                  // diff, on the axle
       // the plenum and its three runners on the inboard side, the throttle body at its front
       add(body, rbox(0.08, 0.12, 0.54, 0.03), M.polishD, 0.225, 0.69, 0);
       for (const zz of CYLZ) tubeAB(body, V3(0.24, 0.67, zz), V3(0.3, 0.64, zz), 0.026, M.polishD);
@@ -13714,9 +13721,9 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       pipe(body, [V3(0.24, 0.78, -0.405), V3(0.225, 0.68, -0.34)], 0.044, M.hose, 16);
       add(body, new THREE.CylinderGeometry(0.03, 0.03, 0.07, 16), M.polishD, 0.5, 1.05, -0.4);                   // blow-off valve
       // downpipe: out of the turbine, back and down, inboard of the rear tyre, out behind the couch
-      pipe(body, [V3(TB.x, TB.y, TB.z + 0.13), V3(0.78, 0.78, 0.3), V3(0.66, 0.62, 0.48), V3(0.58, 0.5, 0.7), V3(0.56, 0.48, 0.96)], 0.045, M.header, 16);
-      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.56, 0.48, 0.97);
-      P.tips.push(toRoot(V3(0.56, 0.48, 1.0)));
+      pipe(body, [V3(TB.x, TB.y, TB.z + 0.13), V3(0.78, 0.78, 0.3), V3(0.64, 0.62, 0.48), V3(0.53, 0.52, 0.7), V3(0.5, 0.48, 0.96)], 0.045, M.header, 16);
+      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.5, 0.48, 0.97);
+      P.tips.push(toRoot(V3(0.5, 0.48, 1.0)));
       // the wastegate off the collector and its screamer pipe straight up
       add(body, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16), M.polishD, 0.7, 0.62, -0.07);
       pipe(body, [V3(0.7, 0.65, -0.07), V3(0.7, 0.75, -0.08), V3(0.68, 0.95, -0.1), V3(0.67, 1.12, -0.1)], 0.018, M.header);
@@ -13725,8 +13732,19 @@ registerProcessor('hellcat-synth', HellcatProcessor);
       // the white footplate out front, the chassis under it all, the steering stick
       add(body, rbox(1.3, 0.025, 0.56, 0.01), M.plate, 0, 0.17, -0.67);
       for (const sx of [-1, 1]) tubeAB(body, V3(sx * 0.5, 0.18, -0.95), V3(sx * 0.5, 0.2, 0.95), 0.025, M.black);
-      tubeAB(body, V3(-0.8, 0.254, zF), V3(0.8, 0.254, zF), 0.022, M.black); tubeAB(body, V3(-0.8, 0.254, zR), V3(0.8, 0.254, zR), 0.03, M.black);
+      tubeAB(body, V3(-0.8, RF, zF), V3(0.8, RF, zF), 0.022, M.black); tubeAB(body, V3(-0.8, RR, zR), V3(0.8, RR, zR), 0.03, M.black);
       tubeAB(body, V3(-0.5, 0.2, 0.9), V3(0.5, 0.2, 0.9), 0.025, M.black);
+      // wheelie bars: two arms off the rear axle back to small wheels 2.5 cm off the road, 0.75 m behind it, braced to the
+      // frame's back cross tube (the physics' wheelieBar)
+      for (const sx of [-1, 1]) {
+        const wz = zR + 0.75;
+        tubeAB(body, V3(sx * 0.3, RR, zR), V3(sx * 0.3, 0.075, wz - 0.03), 0.018, M.black);
+        tubeAB(body, V3(sx * 0.3, 0.2, 0.9), V3(sx * 0.3, 0.09, wz - 0.06), 0.013, M.black);
+        add(body, cylX(0.035, 0.035, 0.03, 18), M.rubber, sx * 0.3, 0.06, wz);
+        add(body, cylX(0.016, 0.016, 0.034, 12), M.alu, sx * 0.3, 0.06, wz);
+        for (const dx of [-0.022, 0.022]) add(body, new THREE.BoxGeometry(0.006, 0.05, 0.05), M.black, sx * 0.3 + dx, 0.075, wz - 0.015);
+      }
+      tubeAB(body, V3(-0.3, 0.085, zR + 0.69), V3(0.3, 0.085, zR + 0.69), 0.013, M.black);
       const stk = [V3(-0.4, 0.18, -0.82), V3(-0.4, 0.42, -0.8), V3(-0.4, 0.62, -0.72), V3(-0.4, 0.8, -0.6)];
       pipe(body, stk, 0.018, M.grey);
       SW = steering(V3(-0.4, 0.82, -0.58), 0.9, 0.13, 'thin');
@@ -22995,9 +23013,9 @@ void main(){ vec4 t = texture2D(map, vUv); float a = t.a * vA;
           trans: '5-speed · 4WD', snd: { nEng: 1, cyl: 4, fmul: 1.15, deep: 0.1, loud: 0.8, open: 0, whK: 0.5, whPure: 1, whine: 1.3, rpmRef: 8400, race: 1, rough: 0.12, surge: 1 } },
       } },
     couch: { btn: 'COUCH CAR', sub: '850 hp turbo four · 190 mph sofa', paint: 'Saddle', tc: 2, cam: [0.75, 0.85],
-      hint: 'Couch Car: shift up (E) for DRIVE and floor it - an 850 hp turbo four out in the open beside you and a 5-speed sequential (E / Q or the paddles). The turbo needs a moment to spool: hold SPACE, floor it and let go for a launch-control start. Traction control is on Track, and wheelie control keeps the front down - and on its short wheelbase it is twitchy at speed.',
-      info: 'Half a leather sofa on a tube chassis, the other half cut away for the engine · 1.6 L turbo four built like a drag engine, ~850 hp on 40 psi and E85, a big single turbo over its headers · 5-speed sequential with a quickshifter, locked diff · 13 in R-compound tyres in the softest compound, sticky from cold · wheelie control · 520 kg with the driver · 0-60 ~2.8 s, ~190 mph',
-      trans: '5-speed sequential · quickshifter', tyres: 'R-compound 13 in',
+      hint: 'Couch Car: shift up (E) for DRIVE and floor it - an 850 hp turbo four out in the open beside you and a 5-speed sequential (E / Q or the paddles). The turbo needs a moment to spool: hold SPACE, floor it and let go for a launch-control start. Traction control is on Track, and wheelie bars keep the front down - and on its short wheelbase it is twitchy at speed.',
+      info: 'Half a leather sofa on a tube chassis, the other half cut away for the engine · 1.6 L turbo four built like a drag engine, ~850 hp on 40 psi and E85, a big single turbo over its headers · 5-speed sequential with a quickshifter, locked diff · R-compound tyres in the softest compound, sticky from cold - small 10 in fronts, wide 13.5 in rears · wheelie bars · 520 kg with the driver · 0-60 ~2.4 s, ~190 mph',
+      trans: '5-speed sequential · quickshifter', tyres: 'R-compound 10 / 13 in',
       snd: { nEng: 1, cyl: 4, fmul: 1.3, deep: 0.15, loud: 0.5, open: 1, whK: 0.42, whPure: 1, whine: 1.4, rpmRef: 8300, race: 1, rough: 0.15, surge: 1 } },
     eggrod: { btn: 'EGG ROD', sub: '350 small-block hot rod · 142 mph', paint: 'White Knuckle', cam: [0.95, 0.95],
       hint: 'Egg Rod: shift up (E) for DRIVE and floor it - a 350 small-block behind the egg, a 3-speed automatic, fat rear tyres and a big wing. No stability control on a hot rod: ease into the throttle out of a turn.',

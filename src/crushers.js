@@ -330,8 +330,8 @@
 
     // ---------------------------------------------------------------- Couch Car
     B.couch = () => {
-      WF = 0.2; WR = 0.26;
-      wheelStyle = { rim: 'steel', rimR: 0.165, tread: 'slick' };
+      WF = 0.16; WR = 0.343;                                                       // (18x6-10 fronts, 20.5x13.5-13 rears)
+      wheelStyle = { rim: 'steel', rimR: 0.127, rimRR: 0.165, tread: 'slick' };
       M.pipe = new THREE.MeshStandardMaterial({ color: 0xa87a52, roughness: 0.55 });   // the lighter piping on the leather
       M.plate = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.35, metalness: 0.3 });
       const z0 = -0.4, z1 = 0.4, D = z1 - z0;
@@ -375,7 +375,7 @@
       add(body, cylZ(0.07, 0.07, 0.035, 24), M.steel, EX, 0.38, -0.355);                                         // crank pulley
       add(body, cylZ(0.13, 0.11, 0.1, 24), M.cast, EX, 0.44, 0.35);                                             // bellhousing
       add(body, rbox(0.2, 0.18, 0.2, 0.03), M.cast, EX, 0.37, 0.49);                                          // sequential box
-      add(body, new THREE.SphereGeometry(0.1, 16, 12), M.cast, EX, 0.26, zR);                                  // diff, on the axle
+      add(body, new THREE.SphereGeometry(0.1, 16, 12), M.cast, EX, RR, zR);                                  // diff, on the axle
       // the plenum and its three runners on the inboard side, the throttle body at its front
       add(body, rbox(0.08, 0.12, 0.54, 0.03), M.polishD, 0.225, 0.69, 0);
       for (const zz of CYLZ) tubeAB(body, V3(0.24, 0.67, zz), V3(0.3, 0.64, zz), 0.026, M.polishD);
@@ -426,9 +426,9 @@
       pipe(body, [V3(0.24, 0.78, -0.405), V3(0.225, 0.68, -0.34)], 0.044, M.hose, 16);
       add(body, new THREE.CylinderGeometry(0.03, 0.03, 0.07, 16), M.polishD, 0.5, 1.05, -0.4);                   // blow-off valve
       // downpipe: out of the turbine, back and down, inboard of the rear tyre, out behind the couch
-      pipe(body, [V3(TB.x, TB.y, TB.z + 0.13), V3(0.78, 0.78, 0.3), V3(0.66, 0.62, 0.48), V3(0.58, 0.5, 0.7), V3(0.56, 0.48, 0.96)], 0.045, M.header, 16);
-      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.56, 0.48, 0.97);
-      P.tips.push(toRoot(V3(0.56, 0.48, 1.0)));
+      pipe(body, [V3(TB.x, TB.y, TB.z + 0.13), V3(0.78, 0.78, 0.3), V3(0.64, 0.62, 0.48), V3(0.53, 0.52, 0.7), V3(0.5, 0.48, 0.96)], 0.045, M.header, 16);
+      add(body, cylZ(0.05, 0.05, 0.05, 20), M.steel, 0.5, 0.48, 0.97);
+      P.tips.push(toRoot(V3(0.5, 0.48, 1.0)));
       // the wastegate off the collector and its screamer pipe straight up
       add(body, new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16), M.polishD, 0.7, 0.62, -0.07);
       pipe(body, [V3(0.7, 0.65, -0.07), V3(0.7, 0.75, -0.08), V3(0.68, 0.95, -0.1), V3(0.67, 1.12, -0.1)], 0.018, M.header);
@@ -437,8 +437,19 @@
       // the white footplate out front, the chassis under it all, the steering stick
       add(body, rbox(1.3, 0.025, 0.56, 0.01), M.plate, 0, 0.17, -0.67);
       for (const sx of [-1, 1]) tubeAB(body, V3(sx * 0.5, 0.18, -0.95), V3(sx * 0.5, 0.2, 0.95), 0.025, M.black);
-      tubeAB(body, V3(-0.8, 0.254, zF), V3(0.8, 0.254, zF), 0.022, M.black); tubeAB(body, V3(-0.8, 0.254, zR), V3(0.8, 0.254, zR), 0.03, M.black);
+      tubeAB(body, V3(-0.8, RF, zF), V3(0.8, RF, zF), 0.022, M.black); tubeAB(body, V3(-0.8, RR, zR), V3(0.8, RR, zR), 0.03, M.black);
       tubeAB(body, V3(-0.5, 0.2, 0.9), V3(0.5, 0.2, 0.9), 0.025, M.black);
+      // wheelie bars: two arms off the rear axle back to small wheels 2.5 cm off the road, 0.75 m behind it, braced to the
+      // frame's back cross tube (the physics' wheelieBar)
+      for (const sx of [-1, 1]) {
+        const wz = zR + 0.75;
+        tubeAB(body, V3(sx * 0.3, RR, zR), V3(sx * 0.3, 0.075, wz - 0.03), 0.018, M.black);
+        tubeAB(body, V3(sx * 0.3, 0.2, 0.9), V3(sx * 0.3, 0.09, wz - 0.06), 0.013, M.black);
+        add(body, cylX(0.035, 0.035, 0.03, 18), M.rubber, sx * 0.3, 0.06, wz);
+        add(body, cylX(0.016, 0.016, 0.034, 12), M.alu, sx * 0.3, 0.06, wz);
+        for (const dx of [-0.022, 0.022]) add(body, new THREE.BoxGeometry(0.006, 0.05, 0.05), M.black, sx * 0.3 + dx, 0.075, wz - 0.015);
+      }
+      tubeAB(body, V3(-0.3, 0.085, zR + 0.69), V3(0.3, 0.085, zR + 0.69), 0.013, M.black);
       const stk = [V3(-0.4, 0.18, -0.82), V3(-0.4, 0.42, -0.8), V3(-0.4, 0.62, -0.72), V3(-0.4, 0.8, -0.6)];
       pipe(body, stk, 0.018, M.grey);
       SW = steering(V3(-0.4, 0.82, -0.58), 0.9, 0.13, 'thin');

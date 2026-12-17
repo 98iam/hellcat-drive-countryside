@@ -277,11 +277,12 @@
     // Couch Car: 13 in R-compound race tyres tucked under the sofa - it needs every bit of bite for ~850 hp on 340 kg
     // (the softest street-legal compound, sticky from cold, and a wide flat peak: 850 hp on a 520 kg sofa needs every
     // bit of it - on the old R-compounds it lit them up in any gear and swapped ends when it did)
-    couchF: { name: 'R-compound 20.0x7.5-13', short: 'R-comp 13 in', width: 0.2,
-      muX: 1.45, muY: 1.3, loose: 0.8, kappaPeak: 0.11, alphaPeak: 0.13, relaxX: 0.14, relaxY: 0.26,
+    // (a small front on a 10 in wheel, a wide rear: drag-car proportions - and the softest compound there is)
+    couchF: { name: 'R-compound 18.0x6.0-10', short: 'R-comp 10 / 13 in', width: 0.16,
+      muX: 1.6, muY: 1.5, loose: 0.8, kappaPeak: 0.11, alphaPeak: 0.13, relaxX: 0.14, relaxY: 0.26,
       B: 1.7, C: 1.42, E: -0.4, heatCap: 1500, cold: 0.95, coldT: 10, warmT: 35, hotT: 120, overheat: 0.003, prep: 1.15 },
-    couchR: { name: 'R-compound 20.5x10.0-13', short: 'R-comp 13 in', width: 0.26,
-      muX: 1.75, muY: 1.4, loose: 0.8, kappaPeak: 0.12, alphaPeak: 0.13, relaxX: 0.15, relaxY: 0.27,
+    couchR: { name: 'R-compound 20.5x13.5-13', short: 'R-comp 13 in', width: 0.343,
+      muX: 2.0, muY: 1.6, loose: 0.8, kappaPeak: 0.12, alphaPeak: 0.13, relaxX: 0.15, relaxY: 0.27,
       B: 1.7, C: 1.42, E: -0.4, heatCap: 1800, cold: 0.95, coldT: 10, warmT: 35, hotT: 120, overheat: 0.003, prep: 1.15 },
     // Banana Car: the F-150's all-season truck tyres
     truckAS: { name: 'P235/75R15 all-season', short: 'All-season', width: 0.235,
@@ -3121,7 +3122,7 @@
   CARS.couch = { name: 'Couch Car', short: 'Couch Car', car: '1.6 TURBO FOUR', hp: 850, tq: 600, cc: true, kbLat: 9, spec: {
     name: 'Couch Car',
     mass: 520, Ipitch: 75, Iyaw: 160, Iroll: 135, cgHeight: 0.38, wheelbase: 1.3, frontWeight: 0.5,
-    trackF: 1.6, trackR: 1.6, wheelRadius: 0.254, wheelInertiaF: 0.3, wheelInertiaR: 0.4,
+    trackF: 1.6, trackR: 1.6, wheelRadius: 0.254, wheelRadiusF: 0.2286, wheelRadiusR: 0.254, wheelInertiaF: 0.18, wheelInertiaR: 0.5,
     frontTire: 'couchF', rearTire: 'couchR', Fz0: 1200, loadSens: 0.1,
     springF: 45000, springR: 52000, dampBumpF: 1500, dampRebF: 2100, dampBumpR: 1700, dampRebR: 2400,
     arbF: 9000, arbR: 4500, travelUp: 0.05, travelDown: 0.05, suspS0: 0.12, rearToe: 0.002,
@@ -3131,7 +3132,13 @@
     torqueCurve: [[0, 90], [1000, 110], [2000, 170], [3000, 300], [4000, 450], [5000, 560], [6000, 600], [7000, 595], [7800, 572], [8500, 520], [9500, 380]],
     turbo: { lag: 0.45, base: 0.3, rpm0: 2200, rpm1: 5000 }, boostMax: 40,
     autoRatios: [2.6, 1.85, 1.42, 1.15, 0.96], autoRev: 2.6, autoFinal: 2.56, shiftTimeWOT: 0.06, shiftTimePart: 0.1, shiftCutDepth: 0.6,
-    launchRpm: 5500, engineTc: true, noCoastBlip: true, blipMax: 0.3, wheelieCtl: 1,
+    launchRpm: 5500, engineTc: true, noCoastBlip: true, blipMax: 0.3,
+    // wheelie bars: two small wheels on arms 0.75 m behind the rear axle, 2.5 cm off the road. On its wide rears it
+    // stands up on a launch - the fronts left the road - and wheelie control alone held it by pulling the torque as the
+    // nose rose and giving it back as it fell: pitching about on its stiff short springs, the revs sawed up and down
+    // with it (worst with Track's traction control). The bars hold the nose at ~2 deg instead, so the drive stays on;
+    // wheelie control's left as a backstop past them
+    wheelieBar: { len: 0.75, clr: 0.06, halfW: 0.3, r: 0.035, k: 150000, damp: 4000, Fmax: 9000 }, wheelieCtl: 3,
     dragClutch: { rpm0: 3000, rpm1: 5600, kc: 0, base: [[0, 1400]], muSlip: 0.2, slipRef: 200, rev: 400 },
     lsdPreload: 250, lsdRamp: 0.3, driveEff: 0.9,
     CdA: 1.18,
