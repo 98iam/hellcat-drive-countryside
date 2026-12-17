@@ -621,7 +621,7 @@
   const tuneDefaults = () => ({
     power: 1, boost: STOCK.boostMax, stretch: 1, limiter: STOCK.limiterRpm, nolimit: false, idle: STOCK.idleRpm, inertia: 1, nos: 0, pops: STOCK.popScale !== undefined ? STOCK.popScale : 1, whine: 1,
     finalAuto: STOCK.autoFinal, finalManual: STOCK.manualFinal, shiftTime: STOCK.shiftTimeWOT || 0.22, launch: STOCK.launchRpm || 4000, gov: true,
-    mass: STOCK.mass, grip: 1, downforce: 0, drag: 1, brakes: 1, stiff: 1, steer: 1, gravity: 1, smoke: 1,
+    mass: STOCK.mass, grip: 1, tyreTemp: false, downforce: 0, drag: 1, brakes: 1, stiff: 1, steer: 1, gravity: 1, smoke: 1,
   });
   S.tune = S.tune || {};
   const TKEY = PULLER ? 'puller_' + CARDEF.engine : DRAGSTER ? 'dragster_' + CARDEF.cls : KART ? 'kart_' + CARDEF.cls : MOWER ? 'mower_' + CARDEF.cls
@@ -631,7 +631,7 @@
   // the first time the car was driven - the stock of the day, so a later change to the car, its limiter, its gearing, its
   // weight, never reached it: with every one of its sliders that isn't a stock figure still at its default, it's taken
   // as never tuned)
-  const TUNE_NEUTRAL = ['power', 'stretch', 'nolimit', 'inertia', 'nos', 'whine', 'gov', 'grip', 'downforce', 'drag', 'brakes', 'stiff', 'steer', 'gravity', 'smoke'];
+  const TUNE_NEUTRAL = ['power', 'stretch', 'nolimit', 'inertia', 'nos', 'whine', 'gov', 'grip', 'tyreTemp', 'downforce', 'drag', 'brakes', 'stiff', 'steer', 'gravity', 'smoke'];
   function loadTune(saved) {
     const d = tuneDefaults(), t = Object.assign({}, d);
     if (saved && saved._stock) { for (const k in saved) if (k !== '_stock' && saved[k] !== saved._stock[k]) t[k] = saved[k]; }
@@ -1136,6 +1136,8 @@
     sect('Chassis');
     T('mass', 'Weight', 'Springs and dampers are rescaled so it still rides right', 600, Math.max(3200, Math.round(STOCK.mass * 1.6)), 5, (x) => k(x * 2.20462) + ' lb');
     T('grip', 'Tyre grip', 'Multiplies every tyre, on every surface', 0.4, 2.5, 0.05, (x) => Math.round(x * 100) + '%');
+    if (!HOVER) add(row('Tyre temperature', 'Perfect: every tyre held in the middle of its working window - full grip from the first metre, never cold, never overheated',
+      seg([[false, 'Real'], [true, 'Always perfect']], !!tune.tyreTemp, (v) => { tune.tyreTemp = v; applyTune(); })));
     T('downforce', 'Downforce', 'Pounds of downforce at 150 mph (grows with speed²)', 0, 3000, 50, (x) => x ? k(x) + ' lb' : 'none');
     T('drag', 'Aero drag', 'Lower = higher top speed', 0.3, 2, 0.05, (x) => Math.round(x * 100) + '%');
     T('brakes', 'Brake power', '', 0.3, 3, 0.05, (x) => Math.round(x * 100) + '%');

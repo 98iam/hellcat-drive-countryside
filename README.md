@@ -84,6 +84,8 @@ Rolled over? Every vehicle flips back GTA-style: when it's on its roof or side a
 
 **Fun-tab tunes** are saved for each car, and only what you've changed is yours: a setting you've left at stock follows the car's stock figure when the car's updated (a tune saved before this kept every setting as it was the first time you drove the car, so a later change to its limiter, gearing or weight never reached you - one whose sliders were all still at their defaults is taken as never tuned).
 
+**Perfect tyre temperature** (Fun tab → Chassis): every tyre is held in the middle of its own working window - full grip from the first metre, never cold, never overheated (the Demon's drag radials, which barely grip cold, gain the most: 0-60 from cold tyres 3.2 -> 2.4 s).
+
 **Nitrous** (Fun tab): set a shot and it's armed - it fires whenever you floor it, like a real kit's wide-open-throttle switch (so it works on any wheel), or switch it to fire only while `N` / a mapped button is held. You hear the solenoids hiss and the engine hit harder while it sprays.
 
 ---

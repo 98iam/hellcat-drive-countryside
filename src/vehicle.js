@@ -1396,6 +1396,9 @@
         const heat = (0.55 * Ft * ss + 0.03 * Fzn * avx) * (wet < 1 ? 0.12 : 1);     // (the water carries most of it away)
         const cool = (w.temp - 25) * (22 + 9 * avx);
         w.temp += h * (heat - cool) / ty.heatCap;
+        // (the Fun tab's perfect tyre temperature: held mid-way through its working window, where it grips fully - tyres
+        // that don't care about heat, warmT 1, are left as they are)
+        if (s.tyrePerfect && ty.warmT > 1) w.temp = (ty.warmT + ty.hotT) / 2;
         if (w.surface === 0 && rho > 0.8 && !s.hover) squeal = Math.max(squeal, Math.min(1, (rho - 0.8) / 1.2) * Math.min(1, Fzn / 3000));
         // rolling resistance torque (applied below)
         w.rrT = -s.surfCrr[w.surface] * (ty.crr ? ty.crr[w.surface] : 1) * Fzn * r * clamp(w.omega * r / 0.4, -1, 1);
@@ -4434,7 +4437,7 @@
     s.arbF = b.arbF * t.stiff * mr; s.arbR = b.arbR * t.stiff * mr;
     s.dampBumpF = b.dampBumpF * dk; s.dampRebF = b.dampRebF * dk; s.dampBumpR = b.dampBumpR * dk; s.dampRebR = b.dampRebR * dk;
     // (the tuned downforce - lb at 150 mph - on top of what the car is built with: rally cars, the jet cart)
-    s.gripScale = t.grip; s.ClA = (b.ClA || 0) + t.downforce * 4.448 / (0.5 * 1.225 * 67.06 * 67.06);
+    s.gripScale = t.grip; s.tyrePerfect = !!t.tyreTemp; s.ClA = (b.ClA || 0) + t.downforce * 4.448 / (0.5 * 1.225 * 67.06 * 67.06);
     s.CdA = b.CdA * t.drag;
     s.brakeTorqueF = b.brakeTorqueF * t.brakes; s.brakeTorqueR = b.brakeTorqueR * t.brakes; s.handbrakeTorque = b.handbrakeTorque * t.brakes;
     s.maxSteer = b.maxSteer * t.steer;
