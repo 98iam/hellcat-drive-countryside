@@ -49,9 +49,10 @@
     font-family:ui-monospace,monospace; pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #gstat.show { display:block; }
   #wheel { width:min(76vh, 84%); max-width:290px; aspect-ratio:1/1;
-    display:flex; align-items:center; justify-content:center;
-    will-change:transform; pointer-events:none; filter:drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
-  #wheel svg { width:100%; height:100%; display:block; }
+    display:flex; align-items:center; justify-content:center; border-radius:50%;
+    will-change:transform; pointer-events:auto; touch-action:none; cursor:grab;
+    filter:drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
+  #wheel svg { width:100%; height:100%; display:block; pointer-events:none; }
   #steer.active { border-color:rgba(105,183,255,.55); }
   #steer.active #wheel { filter:drop-shadow(0 0 18px rgba(105,183,255,.45)); }
 

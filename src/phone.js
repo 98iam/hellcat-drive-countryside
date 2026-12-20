@@ -9,15 +9,18 @@
   const st = { s: 0, th: 0, br: 0, hb: 0 };   // steer, throttle, brake, handbrake
   let ws = null, tv = false, lastJSON = '', lastSend = 0;
 
-  // Steering wheel + gyroscope state (relative drag so grabbing off-center never flips direction)
-  const WHEEL_MAX_DEG = 100;   // keeps the red marker on the top half so it never looks upside-down
-  const GYRO_MAX_DEG = 28;     // degrees of tilt for full lock
-  const GYRO_DZ_DEG = 2.0;     // deadzone around center
-  const TOUCH_DZ = 0.06;       // original 6% deadzone
-  const TOUCH_EXPO = 1.0;      // original linear response
-  const GYRO_EXPO = 1.0;       // linear tilt response
-  const HELD_ACTS = new Set(); // active [data-hold] buttons (other than hb)
-  let touchActive = false, touchTgt = 0;
+  // Steering wheel + gyroscope state (industry-standard SteeringWheel pattern:
+  // full 360° lock-to-lock, hub dead-radius guard against atan2 jumps, constant-speed self-centering)
+  const WHEEL_MAX_DEG = 180;       // full 360° rotation (-180° left .. +180° right)
+  const WHEEL_RELEASE_DPS = 260;   // crisp constant return speed in deg/s on finger release
+  const WHEEL_MIN_R = 22;          // px around center hub ignored so atan2 never flips wildly
+  const GYRO_MAX_DEG = 20;         // full-sensitivity tilt range
+  const GYRO_DZ_DEG = 1.5;         // tight center deadzone
+  const TOUCH_DZ = 0.015;          // minimal deadzone for instant response
+  const TOUCH_EXPO = 1.0;          // 1:1 full linear sensitivity
+  const GYRO_EXPO = 1.0;           // 1:1 full linear tilt sensitivity
+  const HELD_ACTS = new Set();     // active [data-hold] buttons (other than hb)
+  let touchActive = false, wheelAng = 0, touchTgt = 0;
   let gyroOn = false, gyroListening = false, gyroSeen = false, gyroSrc = 'none', gyroLast = 0;
   let gyroZero = null, gyroRaw = 0, gyroFilt = 0, gyroTgt = 0;
   let smoothSteer = 0, lastRaf = performance.now();
@@ -252,49 +255,85 @@
     toast('Tilt center calibrated');
   });
 
-  // Relative steering drag: starts from 0° wherever your finger lands (no sudden snap/flip to opposite side!)
+  // Rotary steering wheel: ONLY active when you touch the circular wheel itself (empty box ignored).
+  // Uses fixed box center, ignores touches inside the center hub (prevents atan2 180° flips/slips),
+  // and keeps wheelAng continuously synced so releasing centers smoothly instead of snapping to 0.
   (function steerWheel() {
-    const pad = $('#steer');
-    let id = null, startX = 0;
-    const apply = (clientX) => {
+    const pad = $('#steer'), wheel = $('#wheel');
+    let id = null, lastAng = null;
+    const center = () => {
       const r = pad.getBoundingClientRect();
-      const raw = clamp((clientX - startX) / (r.width * 0.36), -1, 1);
-      touchTgt = applyCurve(raw, TOUCH_DZ, TOUCH_EXPO);
+      return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
     };
-    pad.addEventListener('pointerdown', (e) => {
+    const angleFrom = (e, c) => Math.atan2(e.clientY - c.cy, e.clientX - c.cx) * (180 / Math.PI);
+    wheel.addEventListener('pointerdown', (e) => {
+      const c = center();
+      const dist = Math.hypot(e.clientX - c.cx, e.clientY - c.cy);
+      const maxR = (wheel.offsetWidth || 200) * 0.54;
+      if (dist > maxR) return; // ignore empty box corners
       e.preventDefault();
       if (id !== null) return;
       id = e.pointerId;
-      startX = e.clientX;
       touchActive = true;
-      touchTgt = 0;
-      try { pad.setPointerCapture(id); } catch (err) { /* old browser */ }
+      // Pick up seamlessly from the wheel's current visual angle
+      wheelAng = smoothSteer * WHEEL_MAX_DEG;
+      lastAng = dist >= WHEEL_MIN_R ? angleFrom(e, c) : null;
+      touchTgt = applyCurve(wheelAng / WHEEL_MAX_DEG, TOUCH_DZ, TOUCH_EXPO);
+      try { wheel.setPointerCapture(id); } catch (err) { /* old browser */ }
       pad.classList.add('active');
     });
-    pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) apply(e.clientX); });
+    wheel.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      const c = center();
+      const dist = Math.hypot(e.clientX - c.cx, e.clientY - c.cy);
+      if (dist < WHEEL_MIN_R) { lastAng = null; return; } // guard hub singularity
+      const a = angleFrom(e, c);
+      if (lastAng === null) { lastAng = a; return; }
+      let d = a - lastAng;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      lastAng = a;
+      // Reject single-frame freak spikes (touch digitizer glitch)
+      if (Math.abs(d) > 60) return;
+      wheelAng = clamp(wheelAng + d, -WHEEL_MAX_DEG, WHEEL_MAX_DEG);
+      touchTgt = applyCurve(wheelAng / WHEEL_MAX_DEG, TOUCH_DZ, TOUCH_EXPO);
+    });
     const release = (e) => {
       if (id !== null && e.pointerId !== id) return;
       id = null;
+      lastAng = null;
       touchActive = false;
-      touchTgt = 0;
+      // Note: do NOT zero wheelAng here — steerTick smoothly returns it at WHEEL_RELEASE_DPS
       pad.classList.remove('active');
     };
-    pad.addEventListener('pointerup', release);
-    pad.addEventListener('pointercancel', release);
+    wheel.addEventListener('pointerup', release);
+    wheel.addEventListener('pointercancel', release);
   })();
 
-  // smooth 60fps steering interpolation loop (single clean filter — no double lag)
+  // smooth 60fps steering loop:
+  // - Touch held: direct wheelAng tracking (zero lag, zero slip)
+  // - Gyro ON (touch idle): original smooth gyro tracking (unchanged!)
+  // - Released: smooth constant-speed self-centering (WHEEL_RELEASE_DPS deg/s)
   const wheelEl = $('#wheel'), degEl = $('#deg'), gstatEl = $('#gstat');
   let statT = 0;
   function steerTick(now) {
     requestAnimationFrame(steerTick);
     const dt = clamp((now - lastRaf) / 1000, 0.001, 0.05);
     lastRaf = now;
-    const tgt = touchActive ? touchTgt : (gyroOn ? gyroTgt : 0);
-    // Zero lag on touch drag; crisp responsive follow on gyro and center return
-    if (touchActive) smoothSteer = tgt;
-    else smoothSteer += (tgt - smoothSteer) * (1 - Math.exp(-(gyroOn ? 40 : 26) * dt));
-    if (Math.abs(smoothSteer) < 0.003 && tgt === 0) smoothSteer = 0;
+    if (touchActive) {
+      smoothSteer = touchTgt;
+    } else if (gyroOn) {
+      smoothSteer += (gyroTgt - smoothSteer) * (1 - Math.exp(-40 * dt));
+      if (Math.abs(smoothSteer) < 0.003 && gyroTgt === 0) smoothSteer = 0;
+      wheelAng = smoothSteer * WHEEL_MAX_DEG;
+    } else if (wheelAng !== 0) {
+      const step = WHEEL_RELEASE_DPS * dt;
+      if (Math.abs(wheelAng) <= step) wheelAng = 0;
+      else wheelAng -= Math.sign(wheelAng) * step;
+      smoothSteer = applyCurve(wheelAng / WHEEL_MAX_DEG, TOUCH_DZ, TOUCH_EXPO);
+    } else {
+      smoothSteer = 0;
+    }
     const prev = st.s;
     st.s = smoothSteer;
     const deg = smoothSteer * WHEEL_MAX_DEG;
@@ -311,7 +350,7 @@
   // ---------------------------------------------------------------- housekeeping
   function releaseAll() {
     st.s = 0; st.th = 0; st.br = 0; st.hb = 0;
-    touchActive = false; touchTgt = 0; gyroTgt = 0; smoothSteer = 0;
+    touchActive = false; wheelAng = 0; touchTgt = 0; gyroTgt = 0; smoothSteer = 0;
     if (wheelEl) wheelEl.style.transform = 'rotate(0deg)';
     if (degEl) degEl.textContent = '0°';
     $('#gas').classList.remove('on');

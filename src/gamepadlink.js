@@ -22,11 +22,20 @@
     } catch (e) { return 'TV01'; }
   })();
   const STALE_MS = 1500;             // phone silent this long -> release everything
+  const DEFAULT_MODE = (() => {
+    try {
+      const saved = localStorage.getItem('hc_relay_mode');
+      if (saved === 'lan' || saved === 'cloud') return saved;
+    } catch (e) { /* ignore */ }
+    const h = location.hostname;
+    const isLan = h === 'localhost' || h === '127.0.0.1' || /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(h);
+    return isLan ? 'lan' : 'cloud';
+  })();
   const L = {
     on: false, ws: null, connected: false, phone: false, lastMsg: 0,
     steer: 0, thr: false, brk: false, hb: false,
     queue: [], hold: new Set(), info: null, curSteer: 0, status: 'starting',
-    cloud: false, room: ROOM_CODE,
+    mode: DEFAULT_MODE, room: ROOM_CODE,
   };
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -67,31 +76,11 @@
         for (const c of added) this.keys.delete(c);
       }
       if (fresh) {
-        // Use a dedicated steering state (L.curSteer) instead of this.kbSteer:
-        // origPoll decays this.kbSteer toward 0 at 3.2/s whenever ArrowLeft/ArrowRight
-        // aren't held, which was cancelling out the phone's steering every frame.
+        // FULL sensitivity, zero extra lag: direct 1:1 steering from phone wheel/gyro to car
         const tgt = clamp(L.steer, -1, 1);
-        // Original keyboard-style steering ramp + physLimit (using L.curSteer so origPoll doesn't decay it to 0)
-        const stg = this.settings;
-        const spdN = Math.min(1, Math.abs(speed) / 45);
-        const rate = stg.kbSteerSpeed * (1 - 0.55 * spdN);
-        if (tgt !== 0) {
-          const r = Math.sign(tgt) !== Math.sign(L.curSteer) && L.curSteer !== 0 ? rate * 2.2 : rate;
-          L.curSteer = clamp(L.curSteer + Math.sign(tgt - L.curSteer) * Math.min(Math.abs(tgt - L.curSteer), r * dt), -1, 1);
-        } else {
-          const r = 3.2 * dt;
-          L.curSteer = Math.abs(L.curSteer) < r ? 0 : L.curSteer - Math.sign(L.curSteer) * r;
-        }
-        let ks = L.curSteer;
-        if (!this.rawSteer) ks *= physLimit(speed, this.kbGeom);
-        else if (this.rawKb) {
-          const k = this.rawKb;
-          const f = (a) => Math.min(1, Math.atan(k.wb * a / Math.max(0.25, speed * speed)) / k.maxSteer);
-          ks *= f(k.a) / f(k.A);
-        }
-        if (stg.kbCountersteer && yaw !== undefined && tgt === 0) ks = clamp(ks + yaw * 0.5, -1, 1);
-        this.state.steer = clamp(ks, -1, 1);
-        this.raw.steer = this.state.steer;
+        L.curSteer = tgt;
+        this.state.steer = tgt;
+        this.raw.steer = tgt;
       } else if (L.on && !fresh) {
         L.curSteer = 0;
       }
@@ -130,7 +119,11 @@
       #hcl-btns{display:flex;gap:8px;justify-content:center}
       #hcl-btns button{padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.22);
         background:#1d2733;color:#e7edf5;font:600 13px system-ui,sans-serif;cursor:pointer}
-      #hcl-btns button:hover{background:#27333f}`;
+      #hcl-btns button:hover{background:#27333f}
+      #hcl-modes{display:flex;gap:6px;justify-content:center;margin:0 0 10px}
+      #hcl-modes button{flex:1;padding:7px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.18);
+        background:#18202a;color:#9fb3c8;font:700 12px system-ui,sans-serif;cursor:pointer}
+      #hcl-modes button.on{background:#1d4e78;border-color:#69b7ff;color:#fff}`;
     document.head.appendChild(style);
 
     const btn = document.createElement('button');
@@ -146,6 +139,10 @@
         <h3>📱 Drive with your phone</h3>
         <p class="sub">Scan the QR code with your phone (same Wi-Fi). The phone becomes the
         controller — steer, gas, brake, gears — while the game plays on this screen / TV.</p>
+        <div id="hcl-modes">
+          <button id="hcl-mode-lan">⚡ Fast LAN (1 ms)</button>
+          <button id="hcl-mode-cloud">☁ Cloud HTTPS (Gyro)</button>
+        </div>
         <div id="hcl-qrwrap"><img id="hcl-qr" alt="QR"></div>
         <a id="hcl-url" title="Open on your phone">…</a>
         <div id="hcl-status">
@@ -167,6 +164,8 @@
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
     });
+    panel.querySelector('#hcl-mode-lan').addEventListener('click', () => setMode('lan'));
+    panel.querySelector('#hcl-mode-cloud').addEventListener('click', () => setMode('cloud'));
     els = {
       btn, panel,
       qr: panel.querySelector('#hcl-qr'),
@@ -174,6 +173,9 @@
       relay: panel.querySelector('#hcl-relay'),
       phone: panel.querySelector('#hcl-phone'),
       phones: panel.querySelector('#hcl-phones'),
+      hint: panel.querySelector('#hcl-hint'),
+      mLan: panel.querySelector('#hcl-mode-lan'),
+      mCloud: panel.querySelector('#hcl-mode-cloud'),
     };
     els.qr.addEventListener('error', () => { els.qr.style.display = 'none'; });
     document.addEventListener('keydown', (e) => {
@@ -190,11 +192,38 @@
     if (open) refreshQR();
   }
 
+  function setMode(m) {
+    if (L.mode === m && L.ws) return;
+    L.mode = m;
+    try { localStorage.setItem('hc_relay_mode', m); } catch (e) { /* ignore */ }
+    L.connected = false; L.phone = false; L.info = null;
+    if (L.ws) { const old = L.ws; L.ws = null; try { old.close(); } catch (e) {} }
+    refreshQR(); setStatus(); connect(0);
+  }
+
   function refreshQR() {
-    // Always point the QR code at the HTTPS Cloudflare relay so iOS & Android
-    // never get bounced to plain http:// (where browsers block the gyroscope).
-    const phoneUrl = `${CLOUD_ORIGIN}/phone.html?room=${encodeURIComponent(L.room)}`;
-    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(phoneUrl)}`;
+    if (els.mLan) els.mLan.classList.toggle('on', L.mode === 'lan');
+    if (els.mCloud) els.mCloud.classList.toggle('on', L.mode === 'cloud');
+    let phoneUrl, qrSrc;
+    if (L.mode === 'lan') {
+      // Fast local relay.py (1-5 ms over Wi-Fi right next to the TV!)
+      const info = L.info;
+      if (info && info.http) {
+        phoneUrl = `${info.http}/phone.html?ws=${encodeURIComponent(info.ws)}`;
+        qrSrc = `${info.http}/qr.png?u=${encodeURIComponent(phoneUrl)}`;
+      } else {
+        const host = location.hostname || '127.0.0.1';
+        const http = `http://${host}:${location.port || 8123}`;
+        phoneUrl = `${http}/phone.html?ws=${encodeURIComponent(`ws://${host}:${DEFAULT_WS_PORT}/ws`)}`;
+        qrSrc = `${http}/qr.png?u=${encodeURIComponent(phoneUrl)}`;
+      }
+      if (els.hint) els.hint.innerHTML = 'Instant local Wi-Fi mode (1–5 ms).<br>Start relay with: <b>python3 relay.py</b>';
+    } else {
+      // Cloudflare HTTPS relay (works over any network & unlocks gyroscope on iOS/Android)
+      phoneUrl = `${CLOUD_ORIGIN}/phone.html?room=${encodeURIComponent(L.room)}`;
+      qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(phoneUrl)}`;
+      if (els.hint) els.hint.innerHTML = 'Cloud HTTPS mode (unlocks <b>TILT ON</b> gyroscope on iPhone &amp; Android).<br>No <b>relay.py</b> needed.';
+    }
     els.url.textContent = phoneUrl;
     els.url.href = phoneUrl;
     els.qr.style.display = '';
@@ -205,10 +234,10 @@
     if (!els.relay) return;
     els.relay.className = 'hcl-dot ' + (L.connected ? 'ok' : 'bad');
     els.phone.className = 'hcl-dot ' + (L.phone ? 'ok' : L.connected ? 'wait' : 'bad');
-    els.phone.nextSibling; // (label text stays)
     const n = L.info ? L.info.phones : 0;
-    els.phones.textContent = L.connected ? (n ? `${n} phone paired` : 'waiting for a phone…') : '';
-    els.btn.textContent = L.phone ? '📱 Phone connected' : '📱 Phone control';
+    const tag = L.mode === 'lan' ? 'LAN 1ms' : 'Cloud';
+    els.phones.textContent = L.connected ? (n ? `${n} phone paired (${tag})` : `waiting (${tag})…`) : '';
+    els.btn.textContent = L.phone ? `📱 Phone (${tag})` : '📱 Phone control';
   }
 
   // ---------------------------------------------------------------- websocket
@@ -216,10 +245,13 @@
     const list = [];
     const q = new URLSearchParams(location.search).get('relay'); // ?relay=host:port
     if (q) list.push(`ws://${q}/ws`);
-    // Default: Cloudflare HTTPS relay (real SSL -> unlocks gyroscope on every phone, no relay.py needed)
-    list.push(`${CLOUD_WS}?room=${encodeURIComponent(L.room)}`);
-    // Fallback: local relay.py on LAN if offline
-    list.push(`ws://${location.hostname}:${DEFAULT_WS_PORT}/ws`);
+    if (L.mode === 'lan') {
+      list.push(`ws://${location.hostname}:${DEFAULT_WS_PORT}/ws`);
+      list.push(`${CLOUD_WS}?room=${encodeURIComponent(L.room)}`);
+    } else {
+      list.push(`${CLOUD_WS}?room=${encodeURIComponent(L.room)}`);
+      list.push(`ws://${location.hostname}:${DEFAULT_WS_PORT}/ws`);
+    }
     return list;
   }
 
