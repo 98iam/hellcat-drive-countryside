@@ -9,11 +9,15 @@
 
   let THREE;
   try {
-    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-  } catch (e) {
-    $('padstatus').innerHTML = '<b style="color:#f55">Could not load the 3D engine (three.js) from cdn.jsdelivr.net — an internet connection is required.</b>';
-    $('startBtn').disabled = true;
-    return;
+    THREE = await import('./lib/three.module.js');
+  } catch (e1) {
+    try {
+      THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    } catch (e) {
+      $('padstatus').innerHTML = '<b style="color:#f55">Could not load the 3D engine (three.js).</b>';
+      $('startBtn').disabled = true;
+      return;
+    }
   }
 
   // ------------------------------------------------------------------ settings
