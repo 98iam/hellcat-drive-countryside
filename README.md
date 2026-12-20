@@ -25,7 +25,24 @@ Then open `http://localhost:8000/index.html` in your browser.
 ### Option 2: Self-Contained Standalone Build
 Open `HellcatDrive.html` directly in any modern WebGL-supported browser (Chrome, Edge, Firefox, Safari).
 
+### Option 3: TV + Phone-as-Controller (scan & play)
+Play the game on your TV (or the PC wired to it) and drive with your phone as the gamepad:
+
+```bash
+python3 relay.py          # needs: pip install websockets qrcode pillow
+```
+
+1. Open the printed URL (`http://<your-lan-ip>:8123/index.html`) on the TV/PC and start the game.
+2. Press the **📱 Phone control** button (bottom-right, or the `L` key) — a QR code appears.
+3. Scan it with your phone (same Wi-Fi/LAN) — the phone opens a touch controller:
+   analog steering pad, GAS / BRAKE pedals, gear up/down, handbrake, horn, camera,
+   reset, reverse and menu buttons, plus a live speed/gear readout fed from the game.
+
+`relay.py` serves the game over HTTP (no-cache) and pairs TV ↔ phone over a local
+WebSocket. Ports are configurable: `python3 relay.py --http 9000 --ws 9001`.
+
 ---
+
 
 ## 🏎️ Vehicles & Classes
 

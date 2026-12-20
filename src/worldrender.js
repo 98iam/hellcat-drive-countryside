@@ -70,28 +70,58 @@ float lampLight(float lat, float al){
       sh.vertexShader = 'attribute vec2 aData;\nvarying vec3 vWPos;\nvarying vec2 vData;\nvarying vec3 vWN;\n' +
         sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
   vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vData = aData; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-      sh.fragmentShader = `uniform vec4 uRNS[15];\nuniform vec4 uREW[15];\nuniform float uWater;\nuniform float uMap;\nuniform float uLamp;\nuniform float uDirt;\nuniform float uPrep;\nuniform float uRamps;\nuniform sampler2D uTrk;\nuniform vec4 uTrkBox;\nuniform float uTrkW;\nuniform float uBiome;\nvarying vec3 vWPos;\nvarying vec2 vData;\nvarying vec3 vWN;\nfloat terrRough;\nvec3 terrGlow;\n` + GLSL_NOISE + GLSL_TARMAC +
+      sh.fragmentShader = `uniform vec4 uRNS[15];\nuniform vec4 uREW[15];\nuniform float uWater;\nuniform float uMap;\nuniform float uLamp;\nuniform float uDirt;\nuniform float uPrep;\nuniform float uRamps;\nuniform sampler2D uTrk;\nuniform vec4 uTrkBox;\nuniform float uTrkW;\nuniform float uBiome;\nuniform float uTime;\nvarying vec3 vWPos;\nvarying vec2 vData;\nvarying vec3 vWN;\nfloat terrRough;\nvec3 terrGlow;\nfloat terrBump;\n` + GLSL_NOISE + GLSL_TARMAC +
         sh.fragmentShader
           .replace('#include <color_fragment>', `
   {
     vec2 P = vWPos.xz;
     float dist = length(vWPos - cameraPosition);
-    float n1 = vnoise(P * 0.045), n2 = fbm3(P * 0.011 + 7.0), n3 = vnoise(P * 0.45);
-    vec3 col = mix(vec3(0.13, 0.22, 0.06), vec3(0.22, 0.29, 0.085), n1);
-    col = mix(col, vec3(0.38, 0.35, 0.17), smoothstep(0.55, 0.85, n2) * 0.65);
-    col *= 0.86 + 0.28 * n3 * (1.0 - smoothstep(25.0, 110.0, dist));
-    float forest = vData.x;
-    col = mix(col, vec3(0.09, 0.12, 0.05), forest * 0.4);
-    col = mix(col, vec3(0.05, 0.085, 0.04), forest * smoothstep(320.0, 850.0, dist) * 0.9);
     float slope = 1.0 - vWN.y;
-    vec3 rock = mix(vec3(0.30, 0.285, 0.27), vec3(0.44, 0.42, 0.39), vnoise(P * 0.18));
-    col = mix(col, rock, smoothstep(0.2, 0.38, slope));
-    float h = vWPos.y;
-    col = mix(col, vec3(0.52, 0.47, 0.36), 1.0 - smoothstep(uWater + 0.5, uWater + 2.6, h));
-    col = mix(col, vec3(0.22, 0.21, 0.19), 1.0 - smoothstep(uWater - 2.5, uWater + 0.1, h));
-    float snow = smoothstep(120.0, 150.0, h + vnoise(P * 0.02) * 30.0) * (1.0 - smoothstep(0.2, 0.36, slope));
-    col = mix(col, vec3(0.88, 0.9, 0.94), snow);
-    float rough = 1.0;
+    float H = vWPos.y;
+    float n1 = vnoise(P * 0.045), n2 = fbm3(P * 0.011 + 7.0), n3 = vnoise(P * 0.45), n4 = vnoise(P * 0.17 + 3.0), n5 = fbm3(P * 0.004 + 21.0);
+    // ---- meadow: sunlit greens broken by dry golden sweeps and deeper clover-green hollows
+    vec3 col = mix(vec3(0.072, 0.165, 0.032), vec3(0.15, 0.235, 0.052), smoothstep(0.22, 0.78, n1));
+    col = mix(col, vec3(0.29, 0.26, 0.082), smoothstep(0.52, 0.88, n2) * 0.7);
+    col = mix(col, vec3(0.040, 0.095, 0.026), smoothstep(0.58, 0.92, n4) * 0.42);
+    col *= 0.92 + 0.16 * n5;
+    // (fine grass grain close up from two rotated noise fields, so it never reads as a square grid; fades before it shimmers)
+    float nearG = 1.0 - smoothstep(18.0, 95.0, dist);
+    vec2 Pr = vec2(P.x * 0.82 - P.y * 0.57, P.x * 0.57 + P.y * 0.82);
+    float g1 = vnoise(P * 1.35), g2 = vnoise(Pr * 3.6 + 4.0), g3 = vnoise(Pr * 7.9 - P * 1.9);
+    col *= 1.0 + ((g1 - 0.5) * 0.20 + (g2 - 0.5) * 0.12 + (g3 - 0.5) * 0.055) * nearG;
+    float forest = vData.x;
+    col = mix(col, vec3(0.055, 0.095, 0.032), forest * 0.55);
+    col = mix(col, vec3(0.03, 0.06, 0.028), forest * smoothstep(300.0, 800.0, dist) * 0.85);
+    // ---- rock: banded strata (tilted by a slow warp), warm ochre seams, dark cracks, mossy ledges
+    float rw = vnoise(P * 0.085) * 2.2 + vnoise(P * 0.31) * 0.7;
+    float strata = sin(H * 0.36 + rw * 3.2 + n2 * 4.0);
+    float beds = sin(H * 1.25 + rw * 7.0 + n4 * 3.0);
+    vec3 rock = mix(vec3(0.085, 0.078, 0.072), vec3(0.34, 0.305, 0.26), smoothstep(-0.55, 0.75, strata * 0.62 + (vnoise(P * 0.2) - 0.5) * 1.1));
+    rock = mix(rock, vec3(0.23, 0.15, 0.085), smoothstep(0.25, 0.92, beds) * smoothstep(0.45, 0.8, vnoise(P * 0.12 + 9.0)) * 0.6);
+    rock *= 0.82 + 0.36 * vnoise(P * 0.75);
+    // alpine tundra on the shoulders: dull olive/heather before the rock takes over
+    float alpine = smoothstep(62.0, 118.0, H + n2 * 22.0);
+    col = mix(col, mix(vec3(0.11, 0.135, 0.055), vec3(0.21, 0.19, 0.095), smoothstep(0.3, 0.75, n1)), alpine * 0.8);
+    // rock takes over on steep faces (break the line up with noise so it isn't a contour stripe)
+    float rk = smoothstep(0.15, 0.40, slope + (vnoise(P * 0.11) - 0.5) * 0.13);
+    col = mix(col, rock, rk);
+    // ---- water's edge
+    col = mix(col, vec3(0.46, 0.415, 0.31), 1.0 - smoothstep(uWater + 0.5, uWater + 2.8, H));
+    col = mix(col, vec3(0.13, 0.125, 0.11), 1.0 - smoothstep(uWater - 2.5, uWater + 0.15, H));
+    // ---- snow: only the high country, filling the gentler benches and couloirs, rock still breaking through the faces
+    float sline = 132.0 + n2 * 26.0 + (vnoise(P * 0.028) - 0.5) * 22.0;
+    float snow = smoothstep(sline, sline + 22.0, H + n5 * 14.0) * (1.0 - smoothstep(0.34, 0.62, slope + (vnoise(P * 0.5) - 0.5) * 0.22));
+    snow = clamp(snow + smoothstep(0.66, 0.9, rk) * smoothstep(sline + 10.0, sline + 36.0, H) * 0.75, 0.0, 1.0);
+    vec3 snowC = mix(vec3(0.66, 0.75, 0.90), vec3(0.92, 0.94, 0.98), smoothstep(0.2, 0.85, vWN.y + (n3 - 0.5) * 0.3));
+    col = mix(col, snowC, snow);
+    // ---- micro relief for the normal (grass tussocks, rock ledges, snow drifts: metres, faded with distance)
+    float fineFade = 1.0 - smoothstep(16.0, 110.0, dist);
+    float rockFade = 1.0 - smoothstep(220.0, 900.0, dist);
+    float hb = ((vnoise(P * 1.45) - 0.5) * 0.085 + (vnoise(Pr * 3.7 + 4.0) - 0.5) * 0.030) * (1.0 - snow) * fineFade;
+    hb += ((strata * 0.5 + (vnoise(P * 0.55) - 0.5) * 0.9 + (vnoise(Pr * 2.3 + 7.0) - 0.5) * 0.28 * fineFade) * 0.65 + (vnoise(P * 0.16) - 0.5) * 1.3) * rk * rockFade;
+    hb += (vnoise(P * 0.28) - 0.5) * 0.35 * snow * rockFade;
+    terrBump = hb;
+    float rough = mix(1.0, 0.93, snow * 0.5);
     terrGlow = vec3(0.0);
     // ---- road network (mirrors worldgen.roadInfo)
     float sdNS = 1e5, sdEW = 1e5;
@@ -458,7 +488,7 @@ float lampLight(float lat, float al){
       }
     } else if (d < 8.0) {
       float grav = 1.0 - smoothstep(6.3, 6.9, d);
-      vec3 gravelC = mix(vec3(0.33, 0.31, 0.28), vec3(0.45, 0.43, 0.39), vnoise(P * 3.0));
+      vec3 gravelC = mix(vec3(0.295, 0.28, 0.255), vec3(0.375, 0.355, 0.33), vnoise(P * 3.0));
       col = mix(col, gravelC, grav);
       float asph = 1.0 - smoothstep(4.7 - aa, 4.7 + aa, d);
       float an = vnoise(P * 1.7) * 0.5 + vnoise(P * 11.0) * 0.5;
@@ -490,11 +520,25 @@ float lampLight(float lat, float al){
       float stopBar = (1.0 - smoothstep(0.25 - aa, 0.25 + aa, abs(dOther - 7.6))) * step(0.0, -sdr * sign(sdr + 1e-5)) ;
       col = mix(col, vec3(0.86) * wear, stopBar * asph * step(abs(sdr), 3.5) * 0.0);
     }
+    // drifting cloud shadows: broad soft patches sweeping downwind, cooling what they cross
+    float csh = smoothstep(0.47, 0.68, fbm3(P * 0.00115 + vec2(uTime * 0.011, uTime * 0.0042) + 5.0)) * smoothstep(12.0, 60.0, dist);
+    col *= mix(vec3(1.0), vec3(0.80, 0.85, 0.94), csh);
     diffuseColor.rgb = col;
     terrRough = rough;
   }`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = terrRough;')
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += terrGlow;');
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += terrGlow;')
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    // procedural bump (Mikkelsen): the screen-space gradient of the height field perturbs the view-space normal.
+    // (computed unconditionally: derivatives inside a non-uniform branch are undefined and sparkle)
+    vec3 bdpdx = dFdx(vViewPosition), bdpdy = dFdy(vViewPosition);
+    vec3 br1 = cross(bdpdy, normal), br2 = cross(normal, bdpdx);
+    float bdet = dot(bdpdx, br1);
+    vec3 bgrad = sign(bdet) * (dFdx(terrBump) * br1 + dFdy(terrBump) * br2);
+    vec3 pn = abs(bdet) * normal - bgrad * 2.0;
+    normal = dot(pn, pn) > 1e-12 ? normalize(pn) : normal;
+  }`);
     };
 
     // shared index buffers per LOD
@@ -644,7 +688,7 @@ float lampLight(float lat, float al){
       for (const x of [30, 110, 190]) { g.fillStyle = '#33404a'; g.fillRect(x, 38, 36, 44); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(x, 38, 36, 44); g.beginPath(); g.moveTo(x + 18, 38); g.lineTo(x + 18, 82); g.moveTo(x, 60); g.lineTo(x + 36, 60); g.stroke(); }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
     })();
-    const HOUSE_COLORS = [0xe9e4d8, 0xc9d3d6, 0xe3d5b8, 0xa9b7a0, 0xd8c9a9, 0x9fb3c8];
+    const HOUSE_COLORS = [0xe9e4d8, 0xc9d3d6, 0xe3d5b8, 0xa9b7a0, 0xd8c9a9, 0x9fb3c8, 0xd9c2b8, 0xbec9b6];
     const bMat = {
       roof: new THREE.MeshStandardMaterial({ color: 0x3b3b3e, roughness: 0.85 }),
       barnRoof: new THREE.MeshStandardMaterial({ color: 0x6d7073, roughness: 0.55, metalness: 0.6 }),
@@ -652,6 +696,16 @@ float lampLight(float lat, float al){
       trim: new THREE.MeshStandardMaterial({ color: 0xf0f0ea, roughness: 0.8 }),
       door: new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.8 }),
       found: new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.95 }),
+      silo: new THREE.MeshStandardMaterial({ color: 0xb7bcc0, roughness: 0.45, metalness: 0.65 }),
+      fence: new THREE.MeshStandardMaterial({ color: 0x8b6c4a, roughness: 0.9 }),
+      lamp: new THREE.MeshStandardMaterial({ color: 0xffe4a8, emissive: 0xffc864, emissiveIntensity: 0.9, roughness: 0.3 }),
+      garage: new THREE.MeshStandardMaterial({ color: 0xe6e4de, roughness: 0.7 }),
+      driveway: new THREE.MeshStandardMaterial({ color: 0x9b968d, roughness: 0.95 }),
+      hay: new THREE.MeshStandardMaterial({ color: 0xd4b25e, roughness: 0.95 }),
+      bushG: new THREE.MeshStandardMaterial({ color: 0x3b6a2f, roughness: 0.9 }),
+      pumpRed: new THREE.MeshStandardMaterial({ color: 0xc9262b, roughness: 0.45, metalness: 0.2 }),
+      signGlow: new THREE.MeshStandardMaterial({ color: 0xffdf7a, emissive: 0xff9b2f, emissiveIntensity: 0.8, roughness: 0.3 }),
+      shopWall: new THREE.MeshStandardMaterial({ color: 0xe4dfd5, roughness: 0.8 }),
     };
     const houseMats = HOUSE_COLORS.map((c) => new THREE.MeshStandardMaterial({ color: c, map: winTex, roughness: 0.85 }));
     function prism(w, h, d) {
@@ -662,21 +716,95 @@ float lampLight(float lat, float al){
       const g = new THREE.Group();
       g.position.set(b.x - x0, b.y, b.z - z0); g.rotation.y = b.rot;
       const m = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+      const sideSign = b.color < 0.5 ? -1 : 1;
       m(new THREE.BoxGeometry(b.w + 0.3, 3, b.d + 0.3), bMat.found, 0, -1.3, 0);
       if (b.kind === 1) {
+        // Main barn body & metal roof
         m(new THREE.BoxGeometry(b.w, 5.5, b.d), bMat.barn, 0, 2.75, 0);
-        const r = m(prism(b.w + 1.0, 3.6, b.d + 0.8), bMat.barnRoof, 0, 5.5, 0); void r;
+        m(prism(b.w + 1.0, 3.6, b.d + 0.8), bMat.barnRoof, 0, 5.5, 0);
+        // Main sliding doors with white X-trim
         m(new THREE.BoxGeometry(4, 4, 0.1), bMat.barn, 0, 2.0, b.d / 2 + 0.03);
         const tr = (w, h, x, y, rz) => { const o = m(new THREE.BoxGeometry(w, h, 0.12), bMat.trim, x, y, b.d / 2 + 0.1); o.rotation.z = rz || 0; };
         tr(4.2, 0.18, 0, 4.05); tr(4.2, 0.18, 0, 0.05); tr(0.18, 4.1, -2.05, 2.0); tr(0.18, 4.1, 2.05, 2.0); tr(5.6, 0.16, 0, 2.0, 0.78); tr(5.6, 0.16, 0, 2.0, -0.78);
+        // Upper hayloft door + trim
+        m(new THREE.BoxGeometry(2.0, 1.8, 0.1), bMat.door, 0, 6.2, b.d / 2 + 0.04);
+        tr(2.15, 0.12, 0, 7.12); tr(2.15, 0.12, 0, 5.28); tr(0.12, 1.9, -1.02, 6.2); tr(0.12, 1.9, 1.02, 6.2);
+        // Roof cupola ventilator
+        m(new THREE.BoxGeometry(1.5, 1.1, 1.5), bMat.barn, 0, 9.2, 0);
+        m(prism(1.9, 0.8, 1.9), bMat.barnRoof, 0, 9.75, 0);
+        // Side silo with domed roof cap
+        const sx = sideSign * (b.w / 2 + 2.4), sz = -b.d * 0.25;
+        m(new THREE.CylinderGeometry(2.1, 2.1, 11.5, 12), bMat.silo, sx, 5.75, sz);
+        m(new THREE.SphereGeometry(2.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), bMat.barnRoof, sx, 11.5, sz);
+        // Side lean-to shed overhang
+        const lx = -sideSign * (b.w / 2 + 1.8);
+        m(new THREE.BoxGeometry(3.6, 0.18, b.d * 0.6), bMat.barnRoof, lx, 3.2, 0).rotation.z = sideSign * 0.18;
+        for (const pz of [-b.d * 0.26, 0, b.d * 0.26]) m(new THREE.BoxGeometry(0.18, 3.0, 0.18), bMat.fence, lx - sideSign * 1.55, 1.5, pz);
+        // Stacked hay bales beside the barn
+        for (let i = 0; i < 3; i++) m(new THREE.BoxGeometry(1.3, 0.85, 0.9), bMat.hay, lx, 0.42, b.d * 0.42 + (i - 1) * 1.05);
+        m(new THREE.BoxGeometry(1.3, 0.85, 0.9), bMat.hay, lx, 1.27, b.d * 0.42 - 0.3);
+        // Wooden corral fence rails beside the barn
+        for (const fx of [b.w / 2 + 1.2, b.w / 2 + 3.8, b.w / 2 + 6.4]) m(new THREE.BoxGeometry(0.16, 1.2, 0.16), bMat.fence, fx * sideSign, 0.6, b.d / 2 + 1.2);
+        m(new THREE.BoxGeometry(5.5, 0.12, 0.08), bMat.fence, (b.w / 2 + 3.8) * sideSign, 0.95, b.d / 2 + 1.2);
+        m(new THREE.BoxGeometry(5.5, 0.12, 0.08), bMat.fence, (b.w / 2 + 3.8) * sideSign, 0.45, b.d / 2 + 1.2);
+      } else if (b.kind === 3) {
+        // Roadside gas station & shop
+        m(new THREE.BoxGeometry(b.w, 3.8, b.d), bMat.shopWall, 0, 1.9, -1.2);
+        m(new THREE.BoxGeometry(b.w + 0.5, 0.35, b.d + 0.5), bMat.roof, 0, 3.95, -1.2);
+        m(new THREE.BoxGeometry(b.w * 0.86, 0.55, 0.14), bMat.signGlow, 0, 3.45, -1.2 + b.d / 2 + 0.1);
+        m(new THREE.BoxGeometry(1.8, 2.2, 0.1), bMat.door, 0, 1.1, -1.2 + b.d / 2 + 0.04);
+        // Concrete apron / pad
+        m(new THREE.BoxGeometry(b.w + 4.5, 0.14, 14.5), bMat.driveway, 0, 0.05, 4.0);
+        // Fuel canopy + glowing fascia trim + columns
+        m(new THREE.BoxGeometry(b.w + 2.0, 0.5, 6.2), bMat.trim, 0, 4.85, 6.4);
+        m(new THREE.BoxGeometry(b.w + 2.08, 0.22, 6.28), bMat.pumpRed, 0, 4.72, 6.4);
+        for (const cx of [-b.w * 0.42, b.w * 0.42]) m(new THREE.BoxGeometry(0.45, 4.6, 0.45), bMat.silo, cx, 2.3, 6.4);
+        // Two fuel pump islands
+        for (const px of [-2.4, 2.4]) {
+          m(new THREE.BoxGeometry(1.1, 0.2, 2.2), bMat.found, px, 0.16, 6.4);
+          m(new THREE.BoxGeometry(0.65, 1.75, 0.55), bMat.pumpRed, px, 1.1, 6.4);
+          m(new THREE.BoxGeometry(0.55, 0.45, 0.6), bMat.trim, px, 1.55, 6.4);
+        }
       } else {
+        const twoStory = b.kind === 2;
+        const wallH = twoStory ? 5.6 : 3.1;
         const wm = houseMats[Math.floor(b.color * houseMats.length) % houseMats.length];
-        const walls = m(new THREE.BoxGeometry(b.w, 3.1, b.d), wm, 0, 1.55, 0);
+        const walls = m(new THREE.BoxGeometry(b.w, wallH, b.d), wm, 0, wallH / 2, 0);
         walls.material = wm;
-        m(prism(b.w + 0.9, 2.3, b.d + 0.9), bMat.roof, 0, 3.1, 0).rotation.y = Math.PI / 2 * 0 ;
-        m(new THREE.BoxGeometry(1.0, 2.1, 0.1), bMat.door, b.w * 0.18, 1.05, b.d / 2 + 0.03);
-        m(new THREE.BoxGeometry(2.6, 0.2, 1.6), bMat.found, b.w * 0.18, 0.1, b.d / 2 + 0.8);
-        m(new THREE.BoxGeometry(0.7, 2.2, 0.7), bMat.found, -b.w * 0.3, 4.4, 0);
+        m(prism(b.w + 0.9, twoStory ? 2.5 : 2.3, b.d + 0.9), bMat.roof, 0, wallH, 0);
+        // Optional front belt trim on 2-story homes
+        if (twoStory) m(new THREE.BoxGeometry(b.w + 0.18, 0.16, b.d + 0.18), bMat.trim, 0, 2.95, 0);
+        // Front door + porch deck, roof overhang, columns, and warm porch lamp
+        const dx = b.w * 0.16;
+        m(new THREE.BoxGeometry(1.0, 2.1, 0.1), bMat.door, dx, 1.05, b.d / 2 + 0.03);
+        m(new THREE.BoxGeometry(3.8, 0.24, 2.2), bMat.found, dx, 0.12, b.d / 2 + 1.1);
+        m(new THREE.BoxGeometry(4.0, 0.18, 2.4), bMat.roof, dx, 2.75, b.d / 2 + 1.15).rotation.x = 0.08;
+        m(new THREE.BoxGeometry(0.14, 2.55, 0.14), bMat.trim, dx - 1.75, 1.4, b.d / 2 + 2.1);
+        m(new THREE.BoxGeometry(0.14, 2.55, 0.14), bMat.trim, dx + 1.75, 1.4, b.d / 2 + 2.1);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), bMat.lamp);
+        lamp.position.set(dx - 0.72, 1.95, b.d / 2 + 0.12);
+        g.add(lamp);
+        // Front yard bushes flanking the porch
+        m(new THREE.BoxGeometry(0.85, 0.65, 0.85), bMat.bushG, dx - 2.3, 0.32, b.d / 2 + 0.85);
+        m(new THREE.BoxGeometry(0.85, 0.65, 0.85), bMat.bushG, dx + 2.3, 0.32, b.d / 2 + 0.85);
+        // Attached side garage + white garage door + driveway apron
+        const gw = 4.2, gd = b.d * 0.78, gx = sideSign * (b.w / 2 + gw / 2 - 0.15);
+        m(new THREE.BoxGeometry(gw + 0.2, 2.6, gd + 0.2), bMat.found, gx, -1.1, 0.3);
+        m(new THREE.BoxGeometry(gw, 2.65, gd), wm, gx, 1.325, 0.3);
+        m(new THREE.BoxGeometry(gw + 0.4, 0.25, gd + 0.5), bMat.roof, gx, 2.72, 0.3);
+        m(new THREE.BoxGeometry(3.0, 2.15, 0.1), bMat.garage, gx, 1.08, 0.3 + gd / 2 + 0.04);
+        m(new THREE.BoxGeometry(3.6, 0.08, 5.2), bMat.driveway, gx, 0.04, 0.3 + gd / 2 + 2.6);
+        // Chimney + cap
+        m(new THREE.BoxGeometry(0.7, 2.3, 0.7), bMat.found, -b.w * 0.3, wallH + 1.25, 0);
+        m(new THREE.BoxGeometry(0.9, 0.14, 0.9), bMat.trim, -b.w * 0.3, wallH + 2.42, 0);
+        // Yard fence along opposite front corner
+        const fz = b.d / 2 + 2.8, fDir = -sideSign;
+        for (let i = 0; i < 4; i++) m(new THREE.BoxGeometry(0.14, 1.05, 0.14), bMat.fence, fDir * (b.w * 0.05 + i * 2.0), 0.52, fz);
+        m(new THREE.BoxGeometry(6.2, 0.1, 0.08), bMat.fence, fDir * (b.w * 0.05 + 3.0), 0.85, fz);
+        m(new THREE.BoxGeometry(6.2, 0.1, 0.08), bMat.fence, fDir * (b.w * 0.05 + 3.0), 0.42, fz);
+        // Roadside mailbox post
+        m(new THREE.BoxGeometry(0.1, 1.15, 0.1), bMat.fence, dx + 2.3, 0.575, b.d / 2 + 3.4);
+        m(new THREE.BoxGeometry(0.28, 0.24, 0.5), bMat.silo, dx + 2.3, 1.22, b.d / 2 + 3.4);
       }
       return g;
     }
@@ -851,7 +979,9 @@ float lampLight(float lat, float al){
         const place = (a, o, m, c) => {
           _q.setFromAxisAngle(_up, a[o + 4]); const s = a[o + 3];
           m.compose(_v.set(a[o] - x0, a[o + 1], a[o + 2] - z0), _q, _s.set(s, s * (0.9 + 0.25 * ((a[o + 4] * 7.3) % 1)), s));
-          const v = 0.85 + 0.3 * ((a[o + 4] * 3.7) % 1); c.setRGB(v, v * (0.95 + 0.1 * ((a[o] * 0.37) % 1)), v * 0.95);
+          // (every tree a little different: some yellower and sun-warmed, some cooler blue-green)
+          const v = 0.82 + 0.34 * ((a[o + 4] * 3.7) % 1), h = (a[o + 4] * 5.93) % 1;
+          c.setRGB(v * (0.86 + 0.26 * h), v * (0.97 + 0.08 * h), v * (0.74 + 0.30 * (1 - h)));
         };
         const t = instanced(GEO.trunk[kind], MAT.trunk[kind], sel, 6, x0, z0, place); if (t) g.add(t);
         const l = instanced(GEO.leaves[kind], MAT.leaves[kind], sel, 6, x0, z0, place); if (l) g.add(l);
@@ -860,7 +990,8 @@ float lampLight(float lat, float al){
       const placeSimple = (a, o, m, c) => {
         _q.setFromAxisAngle(_up, a[o + 4]); const s = a[o + 3];
         m.compose(_v.set(a[o] - x0, a[o + 1] - 0.15 * s, a[o + 2] - z0), _q, _s.set(s, s, s));
-        const v = 0.8 + 0.4 * ((a[o + 4] * 5.1) % 1); c.setRGB(v, v, v);
+        const v = 0.78 + 0.44 * ((a[o + 4] * 5.1) % 1), h = (a[o + 4] * 4.7) % 1;
+        c.setRGB(v * (0.88 + 0.22 * h), v, v * (0.78 + 0.22 * (1 - h)));
       };
       const bu = instanced(GEO.bush, MAT.bush, cp.bushes, 6, x0, z0, placeSimple); if (bu) { bu.castShadow = false; g.add(bu); }
       const ro = instanced(GEO.rock, MAT.rock, cp.rocks, 6, x0, z0, placeSimple); if (ro) g.add(ro);
@@ -1046,10 +1177,10 @@ float lampLight(float lat, float al){
         const i = (y * S + x) * 4; img.data[i] = 128 - dx * 40; img.data[i + 1] = 128 - dy * 40; img.data[i + 2] = 255; img.data[i + 3] = 255;
       }
       g.putImageData(img, 0, 0);
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(300, 300); return t;
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(420, 420); t.anisotropy = 8; return t;
     })();
     const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({
-      color: 0x16323c, roughness: 0.06, metalness: 0.05, normalMap: waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.9,
+      color: 0x16323c, roughness: 0.045, metalness: 0.0, envMapIntensity: 1.25, normalMap: waterNormal, normalScale: new THREE.Vector2(0.55, 0.55), transparent: true, opacity: 0.94,
     }));
     water.rotation.x = -Math.PI / 2; water.position.y = C.WATER_LEVEL; water.receiveShadow = true;
     water.visible = W.hasWater;
@@ -1061,33 +1192,167 @@ float lampLight(float lat, float al){
       uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
       uSunCol: { value: new THREE.Color() }, uCloud: { value: 0.6 }, uNight: { value: 0 },
     };
+    terrUniforms.uTime = skyUniforms.uTime;          // (terrain cloud shadows drift on the same clock)
+    // richer noise for the sky: value-noise fbm with rotation between octaves (breaks up axis-aligned banding)
+    const GLSL_SKY = `
+float shash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float snoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(shash(i), shash(i + vec2(1.0, 0.0)), u.x), mix(shash(i + vec2(0.0, 1.0)), shash(i + vec2(1.0, 1.0)), u.x), u.y); }
+const mat2 SROT = mat2(1.6, 1.2, -1.2, 1.6);
+float sfbm4(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * snoise(p); p = SROT * p + 7.3; a *= 0.5; } return s; }
+float sfbm5(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * snoise(p); p = SROT * p + 7.3; a *= 0.5; } return s; }
+`;
     const skyMat = new THREE.ShaderMaterial({
       uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
       fragmentShader: `uniform vec3 uSunDir, uZenith, uHorizon, uGround, uSunCol; uniform float uTime, uCloud, uNight; varying vec3 vDir;
-${GLSL_NOISE}
+${GLSL_SKY}
 void main(){
   vec3 d = normalize(vDir); float h = d.y;
-  vec3 col = mix(uHorizon, uZenith, pow(max(h, 0.0), 0.45));
-  col = mix(col, uGround, smoothstep(0.0, -0.12, h));
   float sd = max(dot(d, uSunDir), 0.0);
-  col += uSunCol * (pow(sd, 1600.0) * 30.0 * (1.0 - uNight * 0.6) + pow(sd, 90.0) * 0.4 + pow(sd, 7.0) * 0.14);
-  if (uNight > 0.0 && h > 0.0) { vec2 sp = d.xz / (h + 0.3) * 260.0; float st = step(0.9975, hash12(floor(sp))) * (0.5 + 0.5 * hash12(floor(sp) + 3.1)); col += vec3(st) * uNight * smoothstep(0.02, 0.2, h); }
-  if (h > 0.005) {
-    vec2 uv = d.xz / (h + 0.12) * 1.3 + vec2(uTime * 0.006, uTime * 0.002);
-    float c = fbm3(uv * 1.3) * 0.65 + fbm3(uv * 4.1 + 3.0) * 0.35;
-    c = smoothstep(0.52, 0.82, c) * uCloud * smoothstep(0.005, 0.18, h);
-    vec3 cc = mix(vec3(1.0), uHorizon, 0.25) * (1.0 - uNight * 0.93) + uSunCol * pow(sd, 6.0) * 0.5;
-    col = mix(col, cc, c * 0.9);
+  float sunVis = 1.0 - uNight;
+  // clear-sky gradient: richer zenith, luminous horizon, soft warm scattering towards the sun
+  vec3 col = mix(uHorizon, uZenith, pow(max(h, 0.0), 0.42));
+  float az = dot(normalize(d.xz + vec2(1e-5)), normalize(uSunDir.xz + vec2(1e-5)));
+  float azWarm = pow(max(az * 0.5 + 0.5, 0.0), 3.0);
+  float band = exp(-max(h, 0.0) * 5.0);
+  col += uSunCol * band * (0.05 + 0.30 * azWarm) * sunVis;
+  col += uSunCol * (pow(sd, 5.0) * 0.10 + pow(sd, 48.0) * 0.22 + pow(sd, 620.0) * 0.55) * sunVis;
+  // sun disc (HDR so ACES rolls it off to white)
+  col += uSunCol * smoothstep(0.99965, 0.99986, sd) * 26.0 * sunVis;
+  // night: moon, stars, milky way
+  if (uNight > 0.005) {
+    float md = smoothstep(0.99955, 0.99984, sd);
+    col += mix(vec3(0.82, 0.88, 1.0), uSunCol, 0.35) * (md * 2.4 + pow(sd, 240.0) * 0.30 + pow(sd, 18.0) * 0.05) * uNight;
+    if (h > 0.0) {
+      vec2 sp = d.xz / (h + 0.34) * 235.0;
+      vec2 ci = floor(sp), cf = fract(sp) - 0.5;
+      float r = shash(ci + 3.7);
+      float br = fract(r * 37.13);
+      float star = step(0.9945, r) * smoothstep(0.09 + 0.09 * br, 0.0, length(cf));
+      float tw = 0.75 + 0.25 * sin(uTime * (1.5 + br * 3.0) + r * 51.0);
+      col += vec3(0.82, 0.88, 1.0) * star * (0.5 + 1.8 * br) * tw * uNight * smoothstep(0.0, 0.16, h);
+      float mw = smoothstep(0.52, 0.88, sfbm4(vec2(d.x * 2.3 + d.y * 2.0, d.z * 2.3 - d.y * 1.4) + 4.7));
+      col += vec3(0.10, 0.13, 0.22) * mw * 0.55 * uNight * smoothstep(0.03, 0.35, h);
+    }
   }
-  gl_FragColor = vec4(col, 1.0);
+  // cloud decks: a high streaky cirrus veil above a domain-warped cumulus layer, lit from the sun
+  if (h > 0.004) {
+    float fade = smoothstep(0.004, 0.15, h);
+    vec2 p = d.xz / (h + 0.16);
+    vec2 q1 = p * 0.62 + vec2(uTime * 0.0042, uTime * 0.0016);
+    float w1 = sfbm4(q1 * 0.8 + 3.1);
+    float c1 = sfbm4(vec2(q1.x * 1.7 + w1 * 2.2, q1.y * 0.5 + w1 * 1.1) + 12.0);
+    c1 = smoothstep(0.48, 0.86, c1) * (0.25 + 0.40 * uCloud);
+    vec2 q2 = p * 1.05 + vec2(uTime * 0.0085, uTime * 0.0032);
+    vec2 w2 = vec2(sfbm4(q2 * 1.05 + 1.7), sfbm4(q2 * 1.05 + 8.3)) - 0.5;
+    float base = sfbm5(q2 + w2 * 0.9);
+    float cover = mix(0.66, 0.40, clamp(uCloud, 0.0, 1.0));
+    float dens = smoothstep(cover, cover + 0.20, base);
+    vec2 sdir = normalize(uSunDir.xz + vec2(1e-4)) * 0.16;
+    float baseL = sfbm4(q2 + w2 * 0.9 + sdir);
+    float lit = clamp(0.55 + (base - baseL) * 3.5 + (base - cover) * 1.4, 0.0, 1.0);
+    lit = mix(lit, 1.0, smoothstep(0.55, 0.95, sd) * 0.5);
+    float silver = pow(sd, 12.0) * (1.0 - dens * 0.35);
+    vec3 cloudShade = mix(uHorizon * 0.60, uZenith * 0.85, 0.25);
+    vec3 cloudLit = mix(vec3(1.0), uSunCol, 0.45) * 1.22;
+    vec3 cc = mix(cloudShade, cloudLit, lit);
+    cc = mix(cc, uSunCol * 1.25, silver * 0.55 * sunVis);
+    cc *= 1.0 - uNight * 0.88;
+    cc += uSunCol * (pow(sd, 9.0) * 0.30) * sunVis;
+    float aC = clamp(dens * 0.88 * fade, 0.0, 1.0);
+    col = mix(col, cc, aC);
+    // high wispy streaks (soft, lit edges)
+    vec3 wc = mix(uHorizon, vec3(1.05), 0.62) * (1.0 - uNight * 0.92) + uSunCol * pow(sd, 5.0) * 0.34 * sunVis;
+    col = mix(col, wc, c1 * fade * 0.62);
+  }
+  col = mix(col, uGround, smoothstep(0.0, -0.11, h));
+  // tiny dither to kill 8-bit banding in the gradient
+  col += (shash(gl_FragCoord.xy) - 0.5) / 255.0;
+  gl_FragColor = vec4(max(col, 0.0), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
     });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(4500, 32, 16), skyMat);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(4500, 48, 24), skyMat);
     sky.frustumCulled = false; sky.renderOrder = -1;
     scene.add(sky);
+
+    // ---------------------------------------------------------------- distant ranges: two rings of real ridged peaks that
+    // follow the camera at ~2.4 km and ~3.5 km (well past the streamed terrain), so every horizon has an alpine backdrop.
+    // Shaded with the preset's sun and mixed into the fog colour by height - fully hazed at the foot, clearing towards
+    // the summits with snow caps above each range's snow line.
+    const bdShared = {
+      uSunDir: skyUniforms.uSunDir, uHaze: { value: new THREE.Color(0.55, 0.69, 0.88) }, uSunCol: { value: new THREE.Color(1, 0.93, 0.8) },
+      uAmb: { value: new THREE.Color(0.30, 0.38, 0.52) }, uSunI: { value: 1.15 }, uNight: { value: 0 },
+    };
+    const ranges = [];
+    function makeRange(o) {
+      const NA = 240, NR = 16, cols = NA + 1, rows = NR + 1, pos = new Float32Array(cols * rows * 3), idx = [];
+      const h2 = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+      const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        return h2(ix, iy) * (1 - ux) * (1 - uy) + h2(ix + 1, iy) * ux * (1 - uy) + h2(ix, iy + 1) * (1 - ux) * uy + h2(ix + 1, iy + 1) * ux * uy; };
+      const ridge = (x, y, oct) => { let s = 0, a = 1, f = 1, nn = 0; for (let k = 0; k < oct; k++) { let v = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); v *= v; s += v * a; nn += a; a *= 0.5; f *= 2.07; x += 13.7; y -= 7.3; } return s / nn; };
+      for (let i = 0; i < cols; i++) {
+        const a = i / NA * Math.PI * 2, cx = Math.cos(a), sx = Math.sin(a);
+        // regional massifs: some arcs carry big ranges, others dip to low passes
+        const massif = 0.52 + 0.48 * ridge(cx * 1.15 + o.seed + 4.2, sx * 1.15 - o.seed, 3);
+        for (let j = 0; j < rows; j++) {
+          const t = j / NR, k = (i * rows + j) * 3;
+          // profile across the range: steep face rising to a crest about 45% back, long tail behind
+          const prof = t < 0.45 ? Math.pow(Math.sin(Math.PI * 0.5 * t / 0.45), 0.85) : Math.pow(Math.cos(Math.PI * 0.5 * (t - 0.45) / 0.55), 1.35);
+          // sample noise on an annulus of growing radius across the range: seamless round the ring, spurs winding inwards
+          const rad = o.rad + t * 1.5, F = o.freq || 1.85;
+          let r1 = ridge(cx * rad * F + o.seed, sx * rad * F - o.seed * 1.7, 5);
+          const crag = ridge(cx * (rad * 2.6 + 9) - o.seed, sx * (rad * 2.6 + 9) + o.seed, 3);
+          const hgt = (0.20 + 0.80 * r1) * (0.84 + 0.30 * crag) * prof * massif * o.h;
+          pos[k] = cx * (o.R + (t - 0.5) * o.W); pos[k + 1] = o.base + hgt; pos[k + 2] = sx * (o.R + (t - 0.5) * o.W);
+        }
+      }
+      for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) { const a = i * rows + j, b = a + 1, c = a + rows, d = c + 1; idx.push(a, c, b, b, c, d); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      const mat = new THREE.ShaderMaterial({
+        uniforms: Object.assign({}, bdShared, {
+          uHazeAmt: { value: o.hazeAmt }, uHazeH: { value: o.hazeH }, uSnowLine: { value: o.snowLine },
+          uRock: { value: new THREE.Color(0.30, 0.295, 0.31) }, uSnow: { value: new THREE.Color(0.92, 0.94, 0.98) },
+        }),
+        side: THREE.DoubleSide, fog: false,
+        vertexShader: `varying vec3 vWorld; varying vec3 vN;
+void main(){ vWorld = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
+        fragmentShader: `uniform vec3 uSunDir, uHaze, uSunCol, uAmb, uRock, uSnow; uniform float uSunI, uHazeAmt, uHazeH, uSnowLine, uNight;
+varying vec3 vWorld; varying vec3 vN;
+${GLSL_NOISE}
+void main() {
+  vec3 n = normalize(vN);
+  if (dot(n, normalize(vWorld - cameraPosition)) > 0.0) n = -n;
+  float h = vWorld.y;
+  // rock: faint sedimentary bedding + broad weathering, shaded mainly by the range's own relief
+  float band = 0.91 + 0.13 * sin(h * 0.062 + vWorld.x * 0.0021 + vWorld.z * 0.0027 + vnoise(vWorld.xz * 0.0012) * 5.0);
+  vec3 rock = uRock * band * (0.86 + 0.28 * vnoise(vWorld.xz * 0.0031 + 3.0));
+  // snow above the snow line, sliding off the steepest faces, ragged edge
+  float sl = uSnowLine + (vnoise(vWorld.xz * 0.0018) - 0.5) * 180.0 + (vnoise(vWorld.xz * 0.007) - 0.5) * 60.0;
+  float snowM = smoothstep(sl, sl + 120.0, h) * (1.0 - smoothstep(0.34, 0.80, 1.0 - n.y) * 0.55);
+  vec3 alb = mix(rock, uSnow, snowM);
+  float ndl = max(dot(n, uSunDir), 0.0);
+  float rim = max(dot(normalize(vec3(n.x * 0.55, 0.35, n.z * 0.55) + uSunDir * 0.25), uSunDir), 0.0);
+  vec3 lit = alb * (uAmb * (0.55 + 0.45 * (0.5 + 0.5 * n.y)) + uSunCol * uSunI * (ndl * 0.94 + rim * 0.16));
+  // aerial perspective: 100% haze at the foot, settling to uHazeAmt at the summits
+  float haze = 1.0 - (1.0 - uHazeAmt) * smoothstep(0.0, uHazeH, h);
+  vec3 col = mix(lit, uHaze, clamp(haze, 0.0, 1.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+      });
+      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 0; m.matrixAutoUpdate = true;
+      m.userData.mat = mat; ranges.push(m);
+      return m;
+    }
+    const backdrop = new THREE.Group(); backdrop.name = 'backdrop';
+    backdrop.add(makeRange({ R: 2380, W: 1000, h: 620, base: -90, rad: 2.15, seed: 3.7, hazeAmt: 0.23, hazeH: 270, snowLine: 360 }));
+    backdrop.add(makeRange({ R: 3480, W: 1500, h: 1080, base: -110, rad: 2.55, seed: 11.3, hazeAmt: 0.34, hazeH: 470, snowLine: 690 }));
+    scene.add(backdrop);
 
     const sun = new THREE.DirectionalLight(0xffffff, 3);
     sun.castShadow = q.shadows;
@@ -1100,9 +1365,9 @@ void main(){
     scene.fog = new THREE.Fog(0xb8c8d8, 300, 1650);
 
     const PRESETS = {
-      day: { elev: 44, az: 35, sun: [1.0, 0.96, 0.9], sunI: 3.1, zen: [0.16, 0.36, 0.72], hor: [0.70, 0.80, 0.90], gnd: [0.35, 0.33, 0.3], hemiI: 0.55, hs: 0x9ec5ff, hg: 0x4a4032, fog: [0.72, 0.80, 0.88], night: 0, cloud: 0.55, env: 1.0, exposure: 1.0 },
-      sunset: { elev: 7, az: 70, sun: [1.0, 0.58, 0.32], sunI: 2.4, zen: [0.16, 0.24, 0.5], hor: [0.98, 0.6, 0.38], gnd: [0.25, 0.2, 0.18], hemiI: 0.4, hs: 0xffb58a, hg: 0x3a2a24, fog: [0.85, 0.6, 0.48], night: 0, cloud: 0.6, env: 0.8, exposure: 1.05 },
-      night: { elev: 38, az: 220, sun: [0.55, 0.64, 0.9], sunI: 0.22, zen: [0.006, 0.01, 0.028], hor: [0.03, 0.04, 0.075], gnd: [0.01, 0.01, 0.015], hemiI: 0.1, hs: 0x44557a, hg: 0x101010, fog: [0.03, 0.04, 0.07], night: 1, cloud: 0.35, env: 0.15, exposure: 1.1 },
+      day: { elev: 39, az: 38, sun: [1.0, 0.935, 0.80], sunI: 3.7, zen: [0.050, 0.195, 0.55], hor: [0.52, 0.70, 0.93], gnd: [0.22, 0.25, 0.28], hemiI: 0.42, hs: 0xa4c4ff, hg: 0x4a4234, fog: [0.55, 0.69, 0.88], night: 0, cloud: 0.55, env: 0.62, exposure: 1.0 },
+      sunset: { elev: 8, az: 296, sun: [1.0, 0.53, 0.25], sunI: 3.3, zen: [0.042, 0.080, 0.29], hor: [1.0, 0.52, 0.24], gnd: [0.20, 0.14, 0.11], hemiI: 0.30, hs: 0xffa668, hg: 0x3a2820, fog: [0.63, 0.43, 0.32], night: 0, cloud: 0.60, env: 0.64, exposure: 1.0 },
+      night: { elev: 40, az: 220, sun: [0.62, 0.72, 1.0], sunI: 0.58, zen: [0.004, 0.008, 0.026], hor: [0.020, 0.034, 0.072], gnd: [0.010, 0.012, 0.018], hemiI: 0.30, hs: 0x4a60a0, hg: 0x10141c, fog: [0.022, 0.032, 0.064], night: 1, cloud: 0.40, env: 0.20, exposure: 1.25 },
     };
     let preset = 'day';
     const sunDir = new THREE.Vector3();
@@ -1121,6 +1386,19 @@ void main(){
         scene.fog.color.lerp(new THREE.Color(0.8, 0.7, 0.56), 0.3);
         skyUniforms.uHorizon.value.lerp(new THREE.Color(0.9, 0.82, 0.7), 0.3);
         skyUniforms.uCloud.value = p.cloud * 0.35;
+      }
+      // water: deep teal by day, picking up the sunset glow, near-black under the moon with the sky mirrored in it
+      water.material.color.setRGB(...(p.night ? [0.010, 0.017, 0.032] : name === 'sunset' ? [0.085, 0.062, 0.068] : [0.030, 0.090, 0.115]));
+      water.material.envMapIntensity = p.night ? 0.55 : name === 'sunset' ? 1.05 : 1.25;
+      // distant ranges: lit by the same sun, hazed into the fog colour (the far ring paler than the near)
+      bdShared.uHaze.value.copy(scene.fog.color);
+      bdShared.uSunCol.value.setRGB(...p.sun);
+      bdShared.uSunI.value = p.night ? 0.55 : name === 'sunset' ? 1.22 : 1.02;
+      bdShared.uAmb.value.setRGB(...(p.night ? [0.060, 0.085, 0.160] : name === 'sunset' ? [0.28, 0.20, 0.27] : [0.24, 0.32, 0.46]));
+      const nightT = p.night ? 1 : 0;
+      for (const rg of ranges) {
+        rg.userData.mat.uniforms.uRock.value.setRGB(...(nightT ? [0.14, 0.17, 0.26] : [0.22, 0.22, 0.245]));
+        rg.userData.mat.uniforms.uSnow.value.setRGB(...(nightT ? [0.55, 0.64, 0.82] : [0.80, 0.84, 0.92]));
       }
       // All Road street lights come on at dusk
       terrUniforms.uLamp.value = p.night ? 1 : name === 'sunset' ? 0.3 : 0;
@@ -1215,6 +1493,7 @@ void main(){
       skyUniforms.uTime.value += dt;
       if (gate.mesh && gate.a !== gate.want) { gate.a = gate.want > gate.a ? Math.min(1, gate.a + dt * 3) : 0; gate.mesh.rotation.x = -gate.a * gate.a * 1.45; }
       sky.position.copy(camera.position);
+      backdrop.position.set(camera.position.x, 0, camera.position.z);
       water.position.x = Math.round(camera.position.x / 50) * 50; water.position.z = Math.round(camera.position.z / 50) * 50;
       waterNormal.offset.x += dt * 0.01; waterNormal.offset.y += dt * 0.006;
       // shadow camera follows the car, snapped to texels
@@ -1227,8 +1506,8 @@ void main(){
     function setQuality(o) {
       Object.assign(q, o);
       sun.castShadow = q.shadows;
-      scene.fog.far = Math.max(600, q.viewDist - 50);
-      scene.fog.near = Math.min(300, q.viewDist * 0.2);
+      scene.fog.far = Math.max(600, q.viewDist - 30);
+      scene.fog.near = Math.min(420, q.viewDist * 0.25);
     }
     setQuality({});
 
@@ -1675,7 +1954,7 @@ void main(){
       };
     }
 
-    return { group, terrainMat, update, drag, arena, processJobs, pending, readyAround, frame, setTime, setQuality, rebuildAll, sunDir, sun, hemi, sky, water, get preset() { return preset; }, chunks, uniGate };
+    return { group, terrainMat, update, drag, arena, processJobs, pending, readyAround, frame, setTime, setQuality, rebuildAll, sunDir, sun, hemi, sky, water, backdrop, get preset() { return preset; }, chunks, uniGate };
   }
 
   root.HCWorldRender = { create };

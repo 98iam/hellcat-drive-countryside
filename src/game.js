@@ -34,13 +34,12 @@
     offroad: { key: 'offCfg', draft: 'offDraft', set: W.setOffroad, cfg: () => W.offroad, code: W.offCode, parse: W.offParse, norm: W.offNormalize, name: 'Offroad Race', what: 'offroad course' },
     uni: { key: 'uniCfg', draft: 'uniDraft', set: W.setUni, cfg: () => W.uni, code: W.uniCode, parse: W.uniParse, norm: W.uniNormalize, name: 'Unicycle Racing', what: 'BMX track' },
   };
-  // (Unicycle Racing: everyone on a unicycle - the version the race was set up with - your own vehicle kept for after;
-  // anywhere else, it comes back)
-  if (S.map === 'uni') {
-    // (a guest in a room has their own car kept already - netOwn - so it's only yours when you're not one)
-    if (S.car !== 'unicycle' && !S.netOwn && !S.carBeforeUni) S.carBeforeUni = { car: S.car, uniEng: S.uniEng, tcMode: S.tcMode };
-    S.car = 'unicycle'; S.uniEng = W.uniNormalize(S.uniCfg || null).ver;
-  } else if (S.carBeforeUni && !S.netOwn) { Object.assign(S, S.carBeforeUni); delete S.carBeforeUni; }
+  // Countryside-only, cars-only edition
+  const ALLOWED_CARS = new Set(['hellcat', 'demon', 'dragpak', 'gtr', 'chevelle', 'superbird', 'hotrod', 'sixseven', 'prius', 'ram', 'cyber', 'diesel', 'mini', 'razor', 'silverbullet', 'bluebird']);
+  if (!ALLOWED_CARS.has(S.car)) S.car = 'hellcat';
+  S.map = 'country';
+  delete S.carBeforeUni;
+  delete S.mapPrev;
 
   // ------------------------------------------------------------------ renderer / scene
   const canvas = $('gl');
@@ -908,9 +907,8 @@
   canvas.addEventListener('wheel', (e) => { cam.zoom = clamp(cam.zoom * (e.deltaY > 0 ? 1.08 : 0.93), 0.6, 2.2); }, { passive: true });
 
   // ------------------------------------------------------------------ menu
-  const TABS = ['Drive', 'Modes', 'Fun', 'Online', 'Controls', 'Graphics', 'Audio', 'Help'];
-  const MAP_NAMES = { country: 'Countryside', tarmac: 'All Road', prepcountry: 'Prepped Countryside', preptarmac: 'Prepped All Road', straight: 'Straightaway', drag: 'Drag Strip',
-    dirtdrag: 'Dirt Drag', arena: 'Monster Arena', ramps: 'All Ramps', mowtrack: 'Mower Track', mowwind: 'Windy Mower Track', rally: 'Rally Stage', rallywind: 'Windy Rally Stage', dunes: 'Sand Dunes', offroad: 'Offroad Race', uni: 'Unicycle Racing' };
+  const TABS = ['Drive', 'Fun', 'Online', 'Controls', 'Graphics', 'Audio', 'Help'];
+  const MAP_NAMES = { country: 'Countryside' };
   let curTab = 'Drive';
   function openMenu(v) {
     G.menu = v;
@@ -922,53 +920,10 @@
     if (v) renderMenu();
   }
   $('mResume').addEventListener('click', () => openMenu(false));
-  // "More cars": everything beyond the three Challengers. One entry per vehicle; options (e.g. engine packages) are
-  // picked right on its card. Add a vehicle here (plus its CARS entry / model) and it shows up in the panel.
+  // "More cars": cars only (no bikes, unicycles, karts, mowers, tanks, tractors, buses or monsters).
+  const KEEP_CC_CARS = new Set(['gtr', 'chevelle', 'superbird', 'hotrod', 'sixseven', 'prius', 'ram', 'cyber', 'diesel', 'mini', 'razor', 'silverbullet', 'bluebird']);
   const MORE_CARS = [
-    { id: 'puller', name: 'MODIFIED PULLING TRACTOR', paint: 'B5 Blue',
-      sub: 'Up to 9,900 hp · 30.5L-32 cut pulling tyres · weight bar · wheelies · open cockpit',
-      desc: 'A European "Modified 3.6 t" class tractor puller: tube frame, no suspension, slider clutch into a 3-speed planetary box, spool, and a weight bar that catches it when the front comes up — which, on dirt, it will. Deafening.',
-      btn: 'PULLING TRACTOR', tc: 2, optKey: 'pullerEng', options: [
-        ['hemi4', '4× blown HEMI', 'Four 500 ci methanol HEMIs with 14-71 blowers · 9,900 hp · 8,600 rpm · zoomie headers'],
-        ['v12', '2× Allison V12', 'Two 28 L WWII-fighter V-1710s, supercharged · 6,400 hp · 10,400 lb-ft · 4,000 rpm'],
-      ] },
-    { id: 'dragster', name: 'DRAGSTERS', paint: 'Pitch Black',
-      sub: 'Top Fuel & Top Alcohol rails and a nitro Funny Car · supercharged HEMIs · 36 in slicks that grow at speed · twin chutes · 5 g launches',
-      desc: 'A 25 ft chromoly rail with a blown HEMI right behind your helmet - or the Funny Car: the same engine in front of you under a carbon body, on a wheelbase half as long. No gearbox to speak of: a multi-disc clutch slips by design for most of the run while the timers bring it in, the slicks grow inches taller at speed and the wing pins it down. Rear brakes only — the chutes do the stopping. Best on the Drag Strip map.',
-      btn: 'DRAGSTER', tc: 2, optKey: 'dragClass', options: [
-        ['tf', 'Top Fuel', '11,000 hp nitromethane HEMI · direct drive · 1,000 ft in ~3.64 s @ 335+ mph · 0-100 mph in 0.8 s', 'Pitch Black'],
-        ['fc', 'Funny Car', 'The same 11,000 hp nitro HEMI under a carbon flip-top body · 125 in wheelbase · wheelie bars · 1,000 ft in ~3.88 s @ 330 mph', 'TorRed'],
-        ['tad', 'Top Alcohol', '3,900 hp blown methanol HEMI · 2-speed · ¼ mile in ~5.2 s @ 275 mph', 'Frostbite'],
-      ] },
-    { id: 'kart', name: 'GO-KARTS', paint: 'B5 Blue',
-      sub: 'Rental, TaG 125, KZ shifter and a 200 hp supercharged kart · 2-strokes to 16,000 rpm · no suspension, solid rear axle · 1.3 g in the corners',
-      desc: 'A tube frame a few inches off the ground, an engine beside the seat driving the rear axle by chain, direct steering and slicks the size of dinner plates. No suspension and no differential - the frame flexes, the inside rear tyre lifts, and you feel every ripple. The rental kart is slow and forgiving behind its wraparound bumper; the TaG 125 is a proper race kart; the KZ shifter is a 48 hp, 6-speed rocket that brakes on all four wheels. The supercharged kart has a 998 cc supercharged superbike engine behind the seat - 200 hp and a blower whistle in something that weighs 540 lb with you in it.',
-      btn: 'GO-KART', tc: 3, optKey: 'kartClass', options: [
-        ['rental', 'Rental kart', '390 cc 4-stroke · ~13 hp · centrifugal clutch · wraparound bumper · hard tyres · ~31 mph', 'Go Mango'],
-        ['tag', 'TaG 125', 'X30-type 125 cc 2-stroke · ~30 hp at 13,000 · centrifugal clutch · 158 kg · ~74 mph', 'B5 Blue'],
-        ['kz', 'KZ shifter', '125 cc 2-stroke · ~48 hp · 6-speed sequential · 4-wheel brakes · 0-60 in ~4 s · ~95 mph', 'TorRed'],
-        // (5th: the traction-control mode it starts on - 200 hp on kart slicks spins them at any real throttle)
-        ['sc', 'Supercharged', '998 cc supercharged superbike four · ~200 hp · 6-speed + quickshifter · wheelie bar · 0-60 in ~2.4 s · ~132 mph', 'Plum Crazy', 2],
-      ] },
-    { id: 'mower', name: 'RACING MOWERS', paint: 'Sublime', map: 'mowtrack',
-      sub: 'B-Prepared garden tractor, FX single and a 150 mph land-speed record mower · blades out, deck on · turf, kart dirt and slick tyres',
-      desc: 'Lawn mower racing, built to the US association\'s classes. The B-Prepared is a real garden tractor on its factory frame and body with the V-twin built inside to ~38 hp, the mower\'s own 5-speed transaxle re-geared, turf tyres and the deck still hung underneath - ~80 mph, sliding on turf tyres. The FX is a tube chassis under a tractor hood: a 459 cc single on pump gas, a centrifugal clutch and kart dirt tyres, ~88 mph. The record mower is built like the 150 mph land-speed holders: a superbike four, a quickshifter and racing slicks - 0-100 mph in ~6.3 s.',
-      btn: 'RACING MOWER', tc: 3, optKey: 'mowerClass', options: [
-        ['bp', 'B-Prepared', 'Garden tractor · built 810 cc V-twin · ~38 hp · 5-speed transaxle · turf tyres · 265 kg · ~80 mph', 'Sublime'],
-        ['fx', 'FX single', 'Tube chassis · 459 cc single · ~34 hp · centrifugal clutch, 3-speed · kart dirt tyres · 205 kg · ~88 mph', 'B5 Blue'],
-        // (5th: its traction-control mode; 6th: its home map - a record run wants a long straight, and slicks hate dirt)
-        ['rec', 'Record mower', '999 cc superbike four · 189 hp · 6-speed + quickshifter · racing slicks · 0-100 mph in ~6.3 s · ~150 mph', 'TorRed', 2, 'straight'],
-      ] },
-    { id: 'monster', name: 'MONSTER TRUCK', paint: 'Go Mango', map: 'arena',
-      sub: '12,000 lb · 1,500 hp blown 540 · 66 in tyres · 30 in of travel · 4-wheel drive & 4-wheel steering · its own stadium',
-      desc: 'Built to the stadium freestyle spec: a chromoly tube chassis under a fiberglass body, the driver strapped in the middle, a supercharged methanol big-block behind them, planetary axles on nitrogen shocks with 30 inches of travel, and 66-inch tyres the crew hand-cuts into paddles. Both axles steer. It comes with the Monster Arena: a big gap jump, a tabletop, whoops and a pile of junk cars that really crush. Gas lifts the nose in the air, the brake drops it.',
-      btn: 'MONSTER TRUCK', tc: 3 },
-    { id: 'avenger', name: 'AVENGER MONSTER TRUCK', paint: 'Avenger Green', map: 'arena',
-      sub: 'The same 12,000 lb stadium truck - 1,500 hp blown 540, 66 in tyres, 30 in of travel, 4WD and 4WS - in the lime-green Avenger body with its flames',
-      desc: 'The Avenger: a rounded hot-rod coupe body in lime green, yellow-to-orange flames licking back from the nose outlined in red, the name across the doors, a wall of stickers under it, dark windows, the zoomies out of the rear fenders - on the same chassis, engine, axles, shocks and tyres as the other truck, so it drives the same.',
-      btn: 'AVENGER', tc: 3 },
-    // (the Car Crushers 2 cars, a card each - see CC_CARS)
-    ...Object.entries(CC_CARS).map(([id, c]) => ({ id, name: c.btn, btn: c.btn, paint: c.paint, tc: c.tc, map: c.map, sub: c.sub, desc: c.info, optKey: c.optKey, options: c.options, toggle: c.toggle })),
+    ...Object.entries(CC_CARS).filter(([id]) => KEEP_CC_CARS.has(id)).map(([id, c]) => ({ id, name: c.btn, btn: c.btn, paint: c.paint, tc: c.tc, map: 'country', sub: c.sub, desc: c.info, optKey: c.optKey, options: c.options, toggle: c.toggle })),
   ];
   const MORE_IDS = MORE_CARS.map((m) => m.id);
   function pickCar(id, opt) {
@@ -988,17 +943,8 @@
     }
     // (an option can start on its own traction-control mode; switching away from it goes back to the vehicle's)
     if (m && o && (id !== S.car || S[m.optKey] !== opt)) S.tcMode = o[4] !== undefined ? o[4] : m.tc !== undefined ? m.tc : S.tcMode;
-    // (a car with a home map takes you there; the map you came from comes back when you leave it. An option can have its
-    // own home - 6th entry - e.g. the record mower's is the Straightaway, not the mowers' dirt oval)
-    {
-      const homeOf = (mm, key) => { if (!mm) return null; const oo = key && mm.options ? mm.options.find((x) => x[0] === key) : null; return (oo && oo[5]) || mm.map || null; };
-      const from = MORE_CARS.find((x) => x.id === S.car);
-      const homeNew = homeOf(m, opt || (m && S[m.optKey])), homeOld = homeOf(from, from && S[from.optKey]);
-      // (All Ramps is a monster truck's home too, the windy course a mower's, the windy stage a rally car's)
-      const atHome = (h) => S.map === h || (h === 'arena' && S.map === 'ramps') || (h === 'mowtrack' && S.map === 'mowwind') || (h === 'rally' && S.map === 'rallywind');
-      if (inRoom() || GMODES[S.map]) { /* online: the host picks the map; racing a game mode, you stay on its track */ } else if (homeNew && !atHome(homeNew)) { if (!homeOld || !atHome(homeOld)) S.mapPrev = S.map; S.map = homeNew; }
-      else if (!homeNew && homeOld && atHome(homeOld) && S.mapPrev) S.map = S.mapPrev;
-    }
+    // Countryside-only edition: every car stays on Countryside
+    S.map = 'country';
     S.car = id;
     if (m && opt) S[m.optKey] = opt;
     if (S.car === 'dragpak') S.paint = 'White Knuckle';   // the livery is designed around the standard white
@@ -1269,8 +1215,7 @@
         sw.appendChild(b);
       }
       add(row('Paint', S.paint, sw));
-      add(row('Map', 'Countryside: endless roads · All Road: the whole world is pavement, drive anywhere · Prepped: the same two with every road prepped like a drag strip (sticky, rubbered in) · Straightaway: flat straight road · Drag Strip: prepped strip with a Christmas tree & timing · Dirt Drag: the same on groomed dirt · Monster Arena: a stadium of dirt jumps and junk cars · All Ramps: the whole world is dirt covered in jumps (restarts)',
-        seg(Object.entries(MAP_NAMES), S.map, (v) => { if (v !== S.map) { if (mapLocked()) return; S.map = v; saveS(); location.reload(); } })));
+      // Single map edition: Countryside only (no map selector)
       add(row('0-60 / ¼-mile timers', '1-ft rollout is how magazines & the NHRA time runs (their 0-60 figures use it)',
         seg([[true, '1-ft rollout'], [false, 'From standstill']], S.rollout, (v) => { S.rollout = v; perf.rollout = v; })));
       if (DRAGMAP) add(row('Christmas tree', 'Pro: all ambers, green 0.4 s later · Sportsman: ambers 0.5 s apart',
@@ -3144,9 +3089,9 @@
     renderModes((nd) => b.appendChild(nd));
   }
   function openModes() { $('modes').classList.remove('hidden'); renderModesOverlay(); }
-  $('modesClose').addEventListener('click', () => $('modes').classList.add('hidden'));
-  $('modesBtn').addEventListener('click', () => { if (G.loadDone || true) openModes(); });
-  $('moreClose').addEventListener('click', () => { if (S.reopenModes) { S.reopenModes = false; saveS(); } });
+  if ($('modesClose')) $('modesClose').addEventListener('click', () => $('modes').classList.add('hidden'));
+  if ($('modesBtn')) $('modesBtn').addEventListener('click', () => { if (G.loadDone || true) openModes(); });
+  if ($('moreClose')) $('moreClose').addEventListener('click', () => { if (S.reopenModes) { S.reopenModes = false; saveS(); } });
   // (the title: what's loaded - and back to Game modes after a car was picked from it)
   if (OFFMODE) {
     const pb = S.offPB && S.offPB[offKey()];

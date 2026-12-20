@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0f14">
+<title>Hellcat Drive — Phone controller</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:#0b0f14; color:#e7edf5;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; }
+
+  header { display:flex; align-items:center; gap:8px; padding:6px 12px;
+    background:#10161e; border-bottom:1px solid rgba(255,255,255,.09); flex:0 0 auto;
+    padding-top:calc(6px + env(safe-area-inset-top)); }
+  .hdr-btn { font-size:11px; font-weight:800; letter-spacing:.5px; color:#dfe7f2;
+    background:#1a222d; border:1px solid rgba(255,255,255,.18); border-radius:8px;
+    padding:5px 10px; touch-action:none; white-space:nowrap; }
+  .hdr-btn.on { background:#1d4e78; border-color:#69b7ff; color:#fff; box-shadow:0 0 10px rgba(105,183,255,.35); }
+  .hdr-btn:active { transform:scale(.95); }
+  #calBtn { display:none; }
+  #calBtn.show { display:inline-block; }
+  #dot { width:9px; height:9px; border-radius:50%; background:#e5484d; flex:0 0 auto; }
+  #dot.ok { background:#37d67a; box-shadow:0 0 7px #37d67a; }
+  #who { font-size:12px; font-weight:700; letter-spacing:.6px; opacity:.85; }
+  #sub { font-size:11px; opacity:.55; flex:1; }
+  #speed { font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  #speed i { font-size:11px; font-style:normal; font-weight:600; opacity:.6; margin-left:3px; }
+  #gear { font-size:17px; font-weight:800; background:#1d2733; border:1px solid rgba(255,255,255,.15);
+    border-radius:8px; padding:4px 9px; min-width:44px; text-align:center; }
+
+  main { flex:1; display:flex; gap:10px; padding:10px; min-height:0; }
+
+  /* rotary steering wheel */
+  #steer { position:relative; flex:1; background:radial-gradient(circle at center,#16202c,#0d131b);
+    border:1px solid rgba(255,255,255,.12); border-radius:16px; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; touch-action:none; }
+  #steer .lbl { position:absolute; top:8px; left:0; right:0; text-align:center;
+    font-size:10px; font-weight:700; letter-spacing:2px; opacity:.45; pointer-events:none; }
+  #deg { position:absolute; bottom:18px; left:0; right:0; text-align:center;
+    font-size:11px; font-weight:800; letter-spacing:1px; color:#69b7ff; opacity:.8;
+    font-variant-numeric:tabular-nums; pointer-events:none; }
+  #gstat { position:absolute; bottom:4px; left:6px; right:6px; text-align:center;
+    font-size:9.5px; font-weight:600; color:#9fb3c8; opacity:.85; display:none;
+    font-family:ui-monospace,monospace; pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #gstat.show { display:block; }
+  #wheel { width:min(76vh, 84%); max-width:290px; aspect-ratio:1/1;
+    display:flex; align-items:center; justify-content:center;
+    will-change:transform; pointer-events:none; filter:drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
+  #wheel svg { width:100%; height:100%; display:block; }
+  #steer.active { border-color:rgba(105,183,255,.55); }
+  #steer.active #wheel { filter:drop-shadow(0 0 18px rgba(105,183,255,.45)); }
+
+  /* right cluster */
+  #side { flex:0 0 46%; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; flex:0 0 auto; }
+  .grid button { padding:11px 2px; font-size:11.5px; font-weight:800; letter-spacing:.4px;
+    color:#dfe7f2; background:#1a222d; border:1px solid rgba(255,255,255,.16);
+    border-radius:10px; touch-action:none; }
+  .grid button:active, .grid button.on { background:#2c3b4e; border-color:#69b7ff; transform:scale(.96); }
+  .pedals { flex:1; display:flex; gap:8px; min-height:0; }
+  .pedal { flex:1; border-radius:16px; font-size:17px; font-weight:900; letter-spacing:1.5px;
+    border:2px solid rgba(255,255,255,.28); color:#fff; touch-action:none;
+    text-shadow:0 2px 4px rgba(0,0,0,.45); }
+  #brake { background:linear-gradient(180deg,#e5484d,#a02c30); }
+  #gas   { background:linear-gradient(180deg,#2fbf6b,#1c7f47); flex:1.25; }
+  .pedal:active, .pedal.on { filter:brightness(1.3); transform:scale(.975); }
+
+  /* rotate hint */
+  #rotate { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    flex-direction:column; gap:14px; background:#0b0f14; font-size:17px; font-weight:700; text-align:center; }
+  #rotate .ph { font-size:52px; animation:spin 1.8s ease-in-out infinite; }
+  @keyframes spin { 0%,20%{transform:rotate(0)} 60%,100%{transform:rotate(90deg)} }
+  @media (orientation:portrait) { #rotate { display:flex; } }
+
+  #toast { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:60;
+    background:rgba(20,26,34,.95); border:1px solid rgba(255,255,255,.2); color:#e7edf5;
+    font-size:12.5px; padding:8px 14px; border-radius:9px; opacity:0; transition:opacity .25s;
+    pointer-events:none; max-width:90vw; text-align:center; }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+  <header>
+    <span id="dot"></span>
+    <span id="who">HELLCAT DRIVE</span>
+    <span id="sub">connecting…</span>
+    <button id="gyroBtn" class="hdr-btn">TILT OFF</button>
+    <button id="calBtn" class="hdr-btn">ZERO</button>
+    <span id="speed">0<i>mph</i></span>
+    <span id="gear">N</span>
+  </header>
+
+  <main>
+    <div id="steer">
+      <span class="lbl" id="steerLbl">STEERING WHEEL</span>
+      <div id="wheel">
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="100" cy="100" r="82" fill="none" stroke="#1f2833" stroke-width="20"/>
+          <circle cx="100" cy="100" r="82" fill="none" stroke="#364456" stroke-width="14"/>
+          <circle cx="100" cy="100" r="89" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+          <circle cx="100" cy="100" r="75" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="2"/>
+          <!-- red 12 o'clock center stripe -->
+          <rect x="94" y="9" width="12" height="19" rx="3" fill="#e5484d"/>
+          <!-- spokes -->
+          <path d="M24 94 H78 V106 H24 Z" fill="#2c3847" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+          <path d="M122 94 H176 V106 H122 Z" fill="#2c3847" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+          <path d="M90 120 H110 L106 176 H94 Z" fill="#2c3847" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+          <!-- hub -->
+          <circle cx="100" cy="100" r="28" fill="#18202a" stroke="#4a5b70" stroke-width="3"/>
+          <circle cx="100" cy="100" r="18" fill="#10161e" stroke="#e5484d" stroke-width="2"/>
+          <text x="100" y="104" text-anchor="middle" fill="#e7edf5" font-size="9" font-weight="900" letter-spacing="1.2">SRT</text>
+        </svg>
+      </div>
+      <span id="deg">0°</span>
+      <span id="gstat"></span>
+    </div>
+    <div id="side">
+      <div class="grid">
+        <button data-act="shiftUp">GEAR ▲</button>
+        <button data-act="shiftDown">GEAR ▼</button>
+        <button data-act="camera">CAM</button>
+        <button data-act="reset">RESET</button>
+        <button data-act="reverse">RVS</button>
+        <button data-act="pause">MENU</button>
+        <button data-hold="horn">HORN</button>
+        <button data-hold="hb">HAND</button>
+      </div>
+      <div class="pedals">
+        <button id="brake" class="pedal">BRAKE</button>
+        <button id="gas" class="pedal">GAS</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="rotate"><div class="ph">📱</div>Rotate your phone to landscape<br><span style="font-size:13px;opacity:.6">the controller works best sideways</span></div>
+  <div id="toast"></div>
+
+  <script src="src/phone.js"></script>
+</body>
+</html>

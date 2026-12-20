@@ -78,7 +78,7 @@
     WATER_LEVEL: -30,
     GRID: 2,               // LOD0 terrain grid spacing (physics matches this mesh)
     CHUNK: 256,
-    TREE_LINE: 150,
+    TREE_LINE: 112,
   };
   const S = C.ROAD_SPACING;
 
@@ -1623,6 +1623,20 @@
     return sum / norm;
   }
   const _ri = {};
+  // (the high country: domain-warped ridged multifractal so the ranges sweep and curve in long spurs instead of one smooth
+  // cone, with a sharper first octave for pointed summits and a fine crag layer breaking up the faces)
+  function ridgePeak(x, z, oct) {
+    let sum = 0, amp = 1, f = 1, norm = 0;
+    for (let o = 0; o < oct; o++) {
+      let n = 1 - Math.abs(nRidge(x * f, z * f));
+      n *= n;
+      sum += n * amp; norm += amp;
+      amp *= 0.46; f *= 2.03;
+      const px = x - z * 0.16, pz = z + x * 0.16;   // (rotate each octave a little: no grid-aligned creases)
+      x = px / 1.0127; z = pz / 1.0127;
+    }
+    return sum / norm;
+  }
   function terrainHeight(x, z, ri) {
     if (MAP === 'tarmac' || MAP === 'arena' || MAP === 'ramps') return 0;
     if (MAP === 'dunes') {
@@ -1677,8 +1691,16 @@
     let mount = 0;
     const mm = smooth(90, 460, d);
     if (mm > 0) {
-      const region = smooth(-0.1, 0.5, nRegion(x * 0.00021, z * 0.00021));
-      if (region > 0) { const r = ridged(x * 0.00085, z * 0.00085); mount = r * r * 190 * region * mm; }
+      const region = smooth(-0.15, 0.48, nRegion(x * 0.00021, z * 0.00021));
+      if (region > 0) {
+        // sweep the range lines along a slow warp (curving spurs and valleys), then build the massif from two scales:
+        // broad peaks and a crag layer gripping their upper faces
+        const wx = x + nHill(x * 0.00052 + 3.1, z * 0.00052 - 1.7) * 260 + nHill(x * 0.0014 - 8.2, z * 0.0014 + 4.4) * 55;
+        const wz = z + nHill(x * 0.00052 - 6.3, z * 0.00052 + 2.9) * 260 + nHill(x * 0.0014 + 5.7, z * 0.0014 - 9.1) * 55;
+        const r = ridgePeak(wx * 0.00082, wz * 0.00082, 5);
+        const crag = ridgePeak(wx * 0.0027 + 11.3, wz * 0.0027 - 4.7, 3);
+        mount = (Math.pow(r, 2.0) * 310 + crag * crag * 34 * smooth(0.08, 0.4, r)) * region * mm;
+      }
     }
     let lake = 0;
     const lm = smooth(45, 220, d);
@@ -2032,7 +2054,7 @@
         if (ri.d < 9) continue;
         const y = terrainHeight(x, z, ri);
         if (y < C.WATER_LEVEL + 0.5) continue;
-        const mountain = smooth(25, 90, y);
+        const mountain = smooth(25, 90, y) * (1 - smooth(92, 128, y));   // (no boulders scattered on the snowfields)
         if (r < 0.10 + 0.25 * mountain) {
           const s = 0.4 + hash01(gx, gz, 24) * (1.2 + mountain * 1.6);
           rocks.push(x, y, z, s, hash01(gx, gz, 25) * 6.283, hash01(gx, gz, 26));
@@ -2077,30 +2099,32 @@
             circles.push({ x, z, r: 0.17 });
           }
         }
-        // buildings: one candidate per 230 m segment
-        const seg = 230;
+        // buildings: dense roadside neighborhoods, farms, and occasional gas stations (one per 85 m, 82% chance)
+        const seg = 85;
         for (let k = Math.floor((tlo - 60) / seg); k <= Math.ceil((thi + 60) / seg); k++) {
           const rr = hash01(axis * 7 + 3, idx * 131 + k, 61);
-          if (rr > 0.2 || STRAIGHT()) continue;
-          const t = k * seg + 40 + hash01(axis, idx * 97 + k, 62) * 150;
+          if (rr > 0.82 || STRAIGHT()) continue;
+          const t = k * seg + 12 + hash01(axis, idx * 97 + k, 62) * 60;
           const side = hash01(axis, idx * 89 + k, 63) < 0.5 ? -1 : 1;
           roadPoint(axis, idx, t, pt);
           const nx = -pt.tz * side, nz = pt.tx * side;
-          const off = 26 + hash01(axis, idx * 83 + k, 64) * 14;
+          const off = 22 + hash01(axis, idx * 83 + k, 64) * 14;
           const x = pt.x + nx * off, z = pt.z + nz * off;
           if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH) continue;
           roadInfo(x, z, ri);
-          if (ri.d < 18) continue;
+          if (ri.d < 16) continue;
           const y = terrainHeight(x, z, ri);
           if (y < C.WATER_LEVEL + 2) continue;
-          const kind = hash01(axis, idx * 71 + k, 65) < 0.35 ? 1 : 0; // 1 = barn
-          const w = kind ? 11 : 9 + hash01(axis, k, 66) * 3, dpt = kind ? 15 : 7.5 + hash01(axis, k, 67) * 2.5;
+          const kr = hash01(axis, idx * 71 + k, 65);
+          // 0 = 1-story house, 1 = barn + silo, 2 = 2-story house, 3 = roadside gas station/shop
+          const kind = kr < 0.22 ? 1 : (kr < 0.30 ? 3 : (kr < 0.60 ? 2 : 0));
+          const w = kind === 1 ? 11 : (kind === 3 ? 12 : 9.5 + hash01(axis, k, 66) * 3);
+          const dpt = kind === 1 ? 15 : (kind === 3 ? 8.5 : 8 + hash01(axis, k, 67) * 2.5);
           // face the road: local +z points to road
           const rot = Math.atan2(-nx, -nz);
           const color = hash01(axis, idx * 67 + k, 68);
           buildings.push({ x, y, z, w, d: dpt, rot, kind, color });
           boxes.push({ x, z, hx: w / 2 + 0.2, hz: dpt / 2 + 0.2, c: Math.cos(rot), s: Math.sin(rot) });
-          // mailbox / driveway sign by the road
         }
         // speed-limit & curve signs every ~600 m
         const sseg = DRAGMAP() ? 1e9 : 600;
